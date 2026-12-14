@@ -125,6 +125,30 @@ final class SourceContractTest extends WP_UnitTestCase {
 		);
 	}
 
+	/**
+	 * The editor script takes every string from PHP, so it has nothing to
+	 * translate and nothing for the sync to rewrite: every plugin's copy is
+	 * the source byte for byte.
+	 */
+	public function test_the_editor_script_carries_no_text_domain(): void {
+		$js = (string) file_get_contents( dirname( __DIR__ ) . '/src/shelterkit-profile-bindings.js' );
+		$this->assertStringNotContainsString( "'shelterkit'", $js );
+		$this->assertDoesNotMatchRegularExpression( '/\bwp\.i18n\b|\b__\(/', $js );
+	}
+
+	/**
+	 * The sync copies everything in src/ into every plugin, so a file there
+	 * ships to every site. Adding one should be a decision, made here.
+	 */
+	public function test_src_holds_only_the_profile(): void {
+		$files = array_map( 'basename', (array) glob( dirname( __DIR__ ) . '/src/*' ) );
+		sort( $files );
+		$this->assertSame(
+			array( 'class-shelterkit-profile-versions.php', 'class-shelterkit-profile.php', 'shelterkit-profile-bindings.js' ),
+			$files
+		);
+	}
+
 	private function source( string $file ): string {
 		return (string) file_get_contents( dirname( __DIR__ ) . '/src/' . $file );
 	}

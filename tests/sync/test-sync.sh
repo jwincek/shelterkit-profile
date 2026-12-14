@@ -52,10 +52,14 @@ run() { bash "${plugin}/bin/sync-shelter-profile.sh" "$@"; }
 out="$(run "v${VERSION}")" || fail "sync v${VERSION} exited non-zero"
 ok "sync v${VERSION} runs"
 
-for f in class-shelterkit-profile.php class-shelterkit-profile-versions.php; do
-  [ -f "${plugin}/includes/shelterkit/${f}" ] || fail "${f} was not written"
+for f in "${HERE}"/src/*; do
+  [ -f "${plugin}/includes/shelterkit/$(basename "$f")" ] || fail "$(basename "$f") was not written"
 done
-ok "both files are written"
+ok "every file in src/ is written"
+
+cmp -s "${plugin}/includes/shelterkit/shelterkit-profile-bindings.js" "${HERE}/src/shelterkit-profile-bindings.js" \
+  || fail "the editor script differs from the source"
+ok "the editor script is copied as it is"
 
 grep -q "'shelterkit'" "${plugin}/includes/shelterkit/class-shelterkit-profile.php" \
   && fail "the placeholder domain survived"
@@ -109,15 +113,32 @@ run --check > /dev/null 2>&1 && fail "--check accepts an extra file"
 ok "--check rejects an extra file in includes/shelterkit"
 rm "${plugin}/includes/shelterkit/notes.txt"
 
+mv "${plugin}/includes/shelterkit/shelterkit-profile-bindings.js" "${work}/saved.js"
+run --check > /dev/null 2>&1 && fail "--check accepts a copy without the editor script"
+ok "--check rejects a missing file"
+mv "${work}/saved.js" "${plugin}/includes/shelterkit/shelterkit-profile-bindings.js"
+
+# --- the script itself -------------------------------------------------------
+
+echo "# a hand edit" >> "${plugin}/bin/sync-shelter-profile.sh"
+run --check > /dev/null 2>&1 && fail "--check accepts a sync script that is not the release's"
+ok "--check rejects a sync script that is not the release's"
+run > /dev/null || fail "re-sync with an edited script failed"
+cmp -s "${plugin}/bin/sync-shelter-profile.sh" "$SCRIPT" || fail "the sync did not restore the release's script"
+[ -x "${plugin}/bin/sync-shelter-profile.sh" ] || fail "the restored script is not executable"
+run --check > /dev/null || fail "--check rejects the restored script"
+ok "a sync replaces the script with the release's, and it stays executable"
+
 # --- fetching a release ------------------------------------------------------
 
 # Plugins fetch an annotated tag from GitHub. A local repository stands in
 # for it, so this runs offline.
 source_repo="${work}/source"
-mkdir -p "$source_repo"
+mkdir -p "${source_repo}/bin"
 cp -R "${HERE}/src" "${source_repo}/"
+cp "$SCRIPT" "${source_repo}/bin/"
 git -C "$source_repo" init --quiet
-git -C "$source_repo" add src
+git -C "$source_repo" add src bin
 git -C "$source_repo" -c user.name=test -c user.email=test@example.invalid commit --quiet -m source
 git -C "$source_repo" -c user.name=test -c user.email=test@example.invalid tag -a "v${VERSION}" -m release
 fetch() { env -u SHELTERKIT_PROFILE_SOURCE SHELTERKIT_PROFILE_REPO="file://${source_repo}" bash "${plugin}/bin/sync-shelter-profile.sh" "$@"; }
