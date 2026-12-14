@@ -90,7 +90,11 @@ if [ -n "${SHELTERKIT_PROFILE_SOURCE:-}" ]; then
   src="${SHELTERKIT_PROFILE_SOURCE}/src"
   [ -d "$src" ] || die "SHELTERKIT_PROFILE_SOURCE has no src/ directory."
 else
-  git -c advice.detachedHead=false clone --quiet --depth 1 --branch "v${want}" "$REPO" "${tmp}/repo" \
+  # Fetch the tag's ref rather than clone --branch: a shallow clone of an
+  # annotated tag warns "is not a commit!", though it works.
+  git init --quiet "${tmp}/repo" \
+    && git -C "${tmp}/repo" fetch --quiet --depth 1 --no-tags "$REPO" "refs/tags/v${want}" \
+    && git -C "${tmp}/repo" -c advice.detachedHead=false checkout --quiet FETCH_HEAD \
     || die "could not fetch release v${want} from ${REPO}."
   src="${tmp}/repo/src"
 fi
