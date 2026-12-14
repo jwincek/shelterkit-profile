@@ -1,0 +1,37 @@
+{
+    "name": "jwincek/shelterkit-profile",
+    "description": "The shelter profile shared by the ShelterKit WordPress plugins. Plugins carry a synced copy; this repository is its source.",
+    "type": "library",
+    "license": "GPL-2.0-or-later",
+    "homepage": "https://github.com/jwincek/shelterkit-profile",
+    "authors": [
+        {
+            "name": "Jerome Wincek",
+            "homepage": "https://github.com/jwincek"
+        }
+    ],
+    "require": {
+        "php": ">=8.1"
+    },
+    "require-dev": {
+        "dealerdirect/phpcodesniffer-composer-installer": "^1.0",
+        "phpcompatibility/phpcompatibility-wp": "^2.1",
+        "phpunit/phpunit": "^9.6",
+        "wp-coding-standards/wpcs": "^3.0",
+        "yoast/phpunit-polyfills": "^2.0"
+    },
+    "config": {
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true
+        },
+        "platform": {
+            "php": "8.1.0"
+        },
+        "sort-packages": true
+    },
+    "scripts": {
+        "lint": "phpcs",
+        "test": "phpunit",
+        "test:sync": "bash tests/sync/test-sync.sh"
+    }
+}

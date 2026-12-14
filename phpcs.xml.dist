@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<ruleset name="ShelterKit Profile">
+	<description>WordPress coding standards for the shared ShelterKit shelter profile.</description>
+
+	<!-- Only the shipped source. Every plugin's own PHPCS run checks its copy too. -->
+	<file>src</file>
+
+	<arg name="extensions" value="php"/>
+	<arg name="basepath" value="."/>
+	<arg name="colors"/>
+	<arg value="sp"/>
+
+	<rule ref="WordPress"/>
+
+	<!--
+		The placeholder domain. bin/sync-shelter-profile.sh rewrites it to each
+		host plugin's slug, so every translated string must carry it, and
+		nothing else may.
+	-->
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="shelterkit"/>
+			</property>
+		</properties>
+	</rule>
+
+	<!--
+		The classes carry the family's shared name, not any one plugin's: the
+		class_exists() guard that decides which copy wins depends on every copy
+		declaring the same class.
+	-->
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="shelterkit"/>
+				<element value="ShelterKit"/>
+			</property>
+		</properties>
+	</rule>
+
+	<config name="minimum_wp_version" value="6.9"/>
+	<config name="testVersion" value="8.1-"/>
+	<rule ref="PHPCompatibilityWP"/>
+</ruleset>
