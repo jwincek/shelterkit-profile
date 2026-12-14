@@ -109,6 +109,32 @@ run --check > /dev/null 2>&1 && fail "--check accepts an extra file"
 ok "--check rejects an extra file in includes/shelterkit"
 rm "${plugin}/includes/shelterkit/notes.txt"
 
+# --- fetching a release ------------------------------------------------------
+
+# Plugins fetch an annotated tag from GitHub. A local repository stands in
+# for it, so this runs offline.
+source_repo="${work}/source"
+mkdir -p "$source_repo"
+cp -R "${HERE}/src" "${source_repo}/"
+git -C "$source_repo" init --quiet
+git -C "$source_repo" add src
+git -C "$source_repo" -c user.name=test -c user.email=test@example.invalid commit --quiet -m source
+git -C "$source_repo" -c user.name=test -c user.email=test@example.invalid tag -a "v${VERSION}" -m release
+fetch() { env -u SHELTERKIT_PROFILE_SOURCE SHELTERKIT_PROFILE_REPO="file://${source_repo}" bash "${plugin}/bin/sync-shelter-profile.sh" "$@"; }
+
+rm -rf "${plugin}/includes/shelterkit"
+err="$(fetch "v${VERSION}" 2>&1 > /dev/null)" || fail "fetching the tagged release failed: ${err}"
+[ -z "$err" ] || fail "fetching an annotated tag printed to stderr: ${err}"
+fetch --check > /dev/null || fail "--check rejects a copy fetched from the tag"
+ok "a release is fetched from its annotated tag, quietly"
+
+fetch v9.9.9 > /dev/null 2>&1 && fail "a tag that does not exist was accepted"
+ok "a release that was never tagged is refused"
+
+git -C "$source_repo" tag v99.0.0
+fetch --check 2>&1 | grep -q "v99.0.0 is available" || fail "--check did not mention a newer release"
+ok "--check mentions a newer release without failing"
+
 # --- refusing what it cannot do ----------------------------------------------
 
 run v0.0.0 > /dev/null 2>&1 && fail "a release whose VERSION differs was accepted"
