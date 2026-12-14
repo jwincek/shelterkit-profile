@@ -1,12 +1,12 @@
 # ShelterKit Profile
 
-The shelter's own name, address, contact details, tax ID and brand color, stored once for every ShelterKit plugin, and the Shelter Details screen that edits them.
+The shelter's own name, address, contact details, tax ID and brand color, stored once for every ShelterKit plugin, and the Shelter Details screen that edits them. Since 1.5.0 they also reach blocks: core blocks can show them, and three patterns are built from those blocks.
 
 This repository is the profile's source. It is not a plugin and is never installed on a site. Each ShelterKit plugin carries its own copy in `includes/shelterkit/`, made from a tagged release by `bin/sync-shelter-profile.sh`.
 
 ## Why a copy in every plugin
 
-WordPress.org reviews one plugin per author at a time, so a separate Profile plugin would queue behind everything else, and every plugin that needed it would queue behind it. Instead, each plugin ships the same two files. This is Action Scheduler's pattern:
+WordPress.org reviews one plugin per author at a time, so a separate Profile plugin would queue behind everything else, and every plugin that needed it would queue behind it. Instead, each plugin ships the same files. This is Action Scheduler's pattern:
 
 - Every plugin registers its copy and that copy's version.
 - On `plugins_loaded`, the highest version present is the one that loads.
@@ -22,32 +22,38 @@ Before this repository existed, the copies were maintained by hand, and they dri
 
 | File | What it is |
 |---|---|
-| `src/class-shelterkit-profile.php` | `ShelterKit_Profile`: the fields, reading and saving, and the Shelter Details screen. |
+| `src/class-shelterkit-profile.php` | `ShelterKit_Profile`: the fields, reading and saving, the Shelter Details screen, and the blocks side: the bindings source and the patterns. |
 | `src/class-shelterkit-profile-versions.php` | `ShelterKit_Profile_Versions`: the registry that picks which copy loads. |
+| `src/shelterkit-profile-bindings.js` | The editor's half of the bindings source. Plain JavaScript, no build step. |
 | `bin/sync-shelter-profile.sh` | The script each plugin carries, unchanged, to make and check its copy. |
+
+Everything in `src/` ships in every plugin.
 
 ## Using it in a plugin
 
-Copy `bin/sync-shelter-profile.sh` into the plugin's `bin/`. Then register the copy at file scope in the main plugin file, not on a hook, so the registry sees every plugin's copy before it chooses:
+Copy `bin/sync-shelter-profile.sh` from a release into the plugin's `bin/`. Then register the copy at file scope in the main plugin file, not on a hook, so the registry sees every plugin's copy before it chooses:
 
 ```php
 require_once __DIR__ . '/includes/shelterkit/class-shelterkit-profile-versions.php';
-ShelterKit_Profile_Versions::register( '1.4.0', __DIR__ . '/includes/shelterkit/class-shelterkit-profile.php' );
+ShelterKit_Profile_Versions::register( '1.5.0', __DIR__ . '/includes/shelterkit/class-shelterkit-profile.php' );
 ```
 
 Then:
 
 ```sh
-bin/sync-shelter-profile.sh v1.4.0   # make or replace the copy from a release
+bin/sync-shelter-profile.sh v1.5.0   # make or replace the copy from a release
 bin/sync-shelter-profile.sh --check  # fail unless the copy is exactly that release
 ```
 
 The sync:
 
-- clones the tag;
+- fetches the tag;
 - rewrites the placeholder text domain to the plugin's own, read from the main file's `Text Domain:` header;
-- writes `includes/shelterkit/`;
-- sets the version in the `register()` call.
+- writes every file in the release's `src/` to `includes/shelterkit/`;
+- sets the version in the `register()` call;
+- replaces `bin/sync-shelter-profile.sh` with the release's copy, so the plugin always makes and checks its copy the way that release does.
+
+Scripts from releases before 1.5.0 copy two fixed files and don't update themselves. To take 1.5.0 or later with one of them, copy the release's `bin/sync-shelter-profile.sh` into the plugin by hand first, then sync.
 
 Regenerate the plugin's POT afterwards, because the profile's strings are part of it.
 
@@ -62,7 +68,41 @@ Add the check to the plugin's CI:
       - run: bin/sync-shelter-profile.sh --check
 ```
 
-It fails on a hand edit, a wrong domain, an extra file, or a `register()` version that differs from the copy. When a newer release exists, it prints a notice but does not fail.
+It fails on a hand edit, a wrong domain, a missing or extra file, a `register()` version that differs from the copy, or a sync script that isn't the release's. When a newer release exists, it prints a notice but does not fail.
+
+## In blocks
+
+Since 1.5.0, whichever copy loads registers the following when its file loads. A plugin calls nothing to get them.
+
+**A block bindings source, `shelterkit/profile`.** Core blocks can show any of these fields:
+
+| Key | Shows |
+|---|---|
+| `name` | The shelter name, or the site title when it is blank |
+| `address` | The address on one line, skipping blank parts |
+| `street_address`, `locality`, `region`, `postal_code`, `country` | One part of the address |
+| `phone`, `email`, `url`, `tax_id` | The field as entered |
+| `tax_id_line` | `Tax ID: 12-3456789`, translatable |
+| `copyright` | `© 2026 Shelter name`, with the current year |
+
+Bound to a link (a Button's or a Navigation link's URL), four fields become links:
+- `phone` calls the number, using the digits before any extension;
+- `email` opens an email;
+- `url` opens the website;
+- `address` searches a map for the address. That link defaults to Google Maps, and the `shelterkit_profile_directions_url` filter changes it.
+
+Other fields leave a link alone, and so does an Image block.
+
+**A block bound to a blank field is not printed,** so a missing phone leaves no empty paragraph and no Call us button that goes nowhere. If no ShelterKit plugin is active, WordPress shows each block's saved text instead.
+
+**Three patterns** appear in the editor's "Shelter" category:
+- **Shelter contact details:** name, address, phone, email and a Get directions button.
+- **Shelter contact buttons:** Call us, Email us and Get directions.
+- **Shelter copyright and tax ID:** one line of small text.
+
+Each pattern is built from the shelter's details as they are now. Its saved text is therefore correct even where the source is missing.
+
+**The editor script** gives the editor each field's value and the list of fields, which the block's Attributes panel offers. Without it, WordPress gives the editor only a PHP source's name, so every bound block would read "Shelter Details". The script takes every string from PHP and has nothing to translate.
 
 ## Rules
 
@@ -75,6 +115,8 @@ These keep copies of different versions safe on the same site.
 5. **The registry's public methods are frozen.** Whichever plugin loads first defines `ShelterKit_Profile_Versions`, and that is not necessarily the plugin with the highest version. A newer plugin may be talking to an older registry. `SourceContractTest` fails if a public method is added, removed or changed.
 6. **The quoted `'shelterkit'` is the text domain and nothing else.** The sync rewrites every occurrence of it. Option names, hooks and menu slugs must never be exactly that string; `SourceContractTest` checks this.
 7. **Uninstalling a plugin must not delete `shelterkit_organization`.** The option belongs to the shelter, and other ShelterKit plugins may still use it.
+8. **Binding keys and pattern names are stored in post content.** A bound block saves `{"source":"shelterkit/profile","args":{"key":"phone"}}`, so never rename or remove a key, the source or a pattern name.
+9. **Everything in `src/` ships to every site of every plugin.** `SourceContractTest` lists the files, so adding one is a decision.
 
 ## Releasing
 
@@ -82,7 +124,7 @@ These keep copies of different versions safe on the same site.
 2. Add a `CHANGELOG.md` entry, then open a PR and merge it once CI is green.
 3. Tag the merge commit `vX.Y.Z` and push the tag. CI checks that the tag matches `VERSION`.
 4. In each plugin, on a branch:
-   - run `bin/sync-shelter-profile.sh vX.Y.Z`;
+   - run `bin/sync-shelter-profile.sh vX.Y.Z`, which also updates the script;
    - regenerate the POT;
    - add a line to the plugin's changelog.
 

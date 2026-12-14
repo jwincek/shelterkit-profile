@@ -2,6 +2,18 @@
 
 Versions are `ShelterKit_Profile::VERSION`. Releases before 1.4.0 were made by hand inside the plugins named below. 1.4.0 is the first release from this repository.
 
+## [1.5.0] - Unreleased
+
+Shelter Details in any block (#2).
+
+- **A block bindings source, `shelterkit/profile`.** Paragraphs, headings, list items, buttons, images and navigation links can show the shelter's name, address or any part of it, phone, email, website and tax ID. Two prepared lines are offered too: `Tax ID: …` and `© year name`.
+  - Bound to a button's or navigation link's URL, the phone calls, the email writes, the website opens, and the address searches a map; the `shelterkit_profile_directions_url` filter changes the map.
+  - A block bound to a blank field is not printed.
+  - The copy that loads registers the source itself; plugins call nothing.
+- **Three patterns** in a "Shelter" category: contact details, contact buttons, and a copyright and tax ID line. Each is built with the shelter's current details as its saved text, which WordPress shows if no ShelterKit plugin is active.
+- **`shelterkit-profile-bindings.js`,** the editor's half of the source. It gives the editor each field's value and the list of fields for the block's Attributes panel. Plain JavaScript, no build step, and every string comes from PHP.
+- **The sync script copies every file in `src/`, and itself.** A sync replaces `bin/sync-shelter-profile.sh` with the release's copy, and `--check` fails when they differ or a file is missing. Plugins on an older script copy this one by hand once.
+
 ## [1.4.0] - 2026-12-13
 
 - **Brand color.** Shelter Details gains one hex color that blocks use for buttons, links and highlights (ShelterKit Pets #168). The sanitiser, `sanitize_color()`, keeps a 3- or 6-digit hex and nothing else, because the value is printed into stylesheets.
