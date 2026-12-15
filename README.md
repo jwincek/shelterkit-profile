@@ -70,6 +70,17 @@ Add the check to the plugin's CI:
 
 It fails on a hand edit, a wrong domain, a missing or extra file, a `register()` version that differs from the copy, or a sync script that isn't the release's. When a newer release exists, it prints a notice but does not fail.
 
+## The Shelter Details screen
+
+Since 1.5.0 the screen is always at **Settings → Shelter Details**, registered by whichever copy loads. A plugin registers nothing.
+
+- **Link to it** with `menu_page_url( ShelterKit_Profile::PAGE, false )`, which returns '' for a user who can't open it.
+- **Its screen ID is `settings_page_shelterkit-profile`,** for help tabs or scripts keyed on the screen.
+- **Add fields to its form** with the `shelterkit_profile_settings` action, and save them on `shelterkit_profile_saved`, as before.
+- **Plugins written for 1.4.0** gate a call to `add_settings_page( $their_menu )` on `ShelterKit_Profile_Versions::winner()`. Under 1.5.0 that call is harmless: it ignores the menu and never lists the screen twice. Remove it when syncing 1.5.0.
+
+Before 1.5.0 the plugin carrying the newest copy put the screen in its own menu, so it moved between Pets and Donations whenever the other one synced a newer copy. A request to the old Pets address, `edit.php?post_type=vcps_pet&page=shelterkit-profile`, now redirects to Settings. The screen is fixed only once every installed ShelterKit plugin carries 1.5.0 or later: while an older copy is the one that loads, it still uses its host's menu.
+
 ## In blocks
 
 Since 1.5.0, whichever copy loads registers the following when its file loads. A plugin calls nothing to get them.
@@ -119,6 +130,7 @@ These keep copies of different versions safe on the same site.
 7. **Uninstalling a plugin must not delete `shelterkit_organization`.** The option belongs to the shelter, and other ShelterKit plugins may still use it.
 8. **Binding keys and pattern names are stored in post content.** A bound block saves `{"source":"shelterkit/profile","args":{"key":"phone"}}`, so never rename or remove a key, the `location` argument, the `main` location, the source or a pattern name.
 9. **Everything in `src/` ships to every site of every plugin.** `SourceContractTest` lists the files, so adding one is a decision.
+10. **The screen stays at `options-general.php?page=shelterkit-profile`.** Plugins link to it and people bookmark it, so neither the slug nor the menu moves again.
 
 ## Releasing
 
