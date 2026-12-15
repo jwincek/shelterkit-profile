@@ -21,8 +21,11 @@
  * to the public. The card's org name never had that problem, because it came
  * from wp:site-title: it was data, not a string in a layout.
  *
- * One option, shared. Pets renders the screen if it is the newest copy; Events
- * or Donations do the same if they are. Any one of them works installed alone.
+ * One option, shared, and one screen to edit it: Settings → Shelter Details,
+ * which the copy that loads registers itself. Until 1.5.0 the plugin carrying
+ * the newest copy put the screen in its own menu, so it moved from Pets to
+ * Donations and back as their copies leapfrogged. Any one plugin works
+ * installed alone.
  *
  * Since 1.5.0 the details also reach blocks: a bindings source lets core
  * blocks show them, and three patterns are built from those blocks. The copy
@@ -92,6 +95,23 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 
 		private const CAPABILITY = 'manage_options';
 		private const NONCE      = 'shelterkit_profile_save';
+
+		/**
+		 * The Shelter Details screen's slug. Plugins link to the screen with
+		 * menu_page_url( ShelterKit_Profile::PAGE, false ), and people
+		 * bookmark it, so it is permanent.
+		 *
+		 * @since 1.5.0
+		 */
+		public const PAGE = 'shelterkit-profile';
+
+		/**
+		 * Where the screen lives, whichever plugin carries the copy that loads.
+		 * Its screen ID is therefore settings_page_shelterkit-profile.
+		 *
+		 * @since 1.5.0
+		 */
+		private const PARENT = 'options-general.php';
 
 		/**
 		 * Field => sanitiser. The list IS the schema: everything else here
@@ -300,22 +320,83 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 		// ─── Admin screen ───────────────────────────────────────────────────
 
 		/**
-		 * Register the screen under a parent menu the host plugin provides.
+		 * Put Shelter Details under Settings, once however often it is called.
 		 *
-		 * @param string $parent_slug Parent menu slug.
+		 * Hooked to admin_menu by boot(), so a plugin carrying 1.5.0 or later
+		 * registers nothing itself. A user who cannot manage options gets no
+		 * menu entry, and WordPress refuses them the screen.
+		 *
+		 * @since 1.5.0
 		 */
-		public static function add_settings_page( string $parent_slug ): void {
+		public static function register_settings_page(): void {
+			global $_registered_pages;
+
+			// add_submenu_page() appends: a second call would show the screen
+			// twice in the menu.
+			if ( isset( $_registered_pages[ get_plugin_page_hookname( self::PAGE, self::PARENT ) ] ) ) {
+				return;
+			}
+
 			$hook = add_submenu_page(
-				$parent_slug,
+				self::PARENT,
 				__( 'Shelter Details', 'shelterkit' ),
 				__( 'Shelter Details', 'shelterkit' ),
 				self::CAPABILITY,
-				'shelterkit-profile',
+				self::PAGE,
 				array( self::class, 'render_page' )
 			);
 
 			if ( is_string( $hook ) && '' !== $hook ) {
 				add_action( 'load-' . $hook, array( self::class, 'load_page' ) );
+			}
+		}
+
+		/**
+		 * Register the screen. Kept for plugins written for 1.4.0 and earlier,
+		 * which call it from admin_menu when their own copy won.
+		 *
+		 * @since 1.5.0 The parent is ignored: the screen is always under
+		 *              Settings, and registered once, by the copy itself.
+		 *
+		 * @param string $parent_slug Ignored since 1.5.0.
+		 */
+		public static function add_settings_page( string $parent_slug = '' ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- kept so older plugins' calls still work.
+			self::register_settings_page();
+		}
+
+		/**
+		 * Where a request for the screen at an old address should go, or null.
+		 *
+		 * Before 1.5.0 the screen sat in the menu of the plugin that hosted it.
+		 * WordPress still finds admin.php?page=shelterkit-profile wherever the
+		 * screen is, but not another menu's file: the Pets address,
+		 * edit.php?post_type=vcps_pet&page=shelterkit-profile, would end in
+		 * "The requested page does not exist" (WordPress 7.2) or "Sorry, you
+		 * are not allowed to access this page" (earlier).
+		 *
+		 * @since 1.5.0
+		 */
+		public static function moved_page_url(): ?string {
+			global $plugin_page, $pagenow;
+
+			if ( self::PAGE !== $plugin_page || self::PARENT === $pagenow ) {
+				return null;
+			}
+
+			return admin_url( self::PARENT . '?page=' . self::PAGE );
+		}
+
+		/**
+		 * Send an old address to the screen. Runs only when WordPress has
+		 * already refused the request, so it never replaces a page that exists.
+		 *
+		 * @since 1.5.0
+		 */
+		public static function redirect_moved_page(): void {
+			$url = self::moved_page_url();
+
+			if ( null !== $url && wp_safe_redirect( $url ) ) {
+				exit;
 			}
 		}
 
@@ -446,7 +527,8 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 		// ─── Blocks ─────────────────────────────────────────────────────────
 
 		/**
-		 * Hook the bindings source, the editor script and the patterns in.
+		 * Hook the Shelter Details screen, the bindings source, the editor
+		 * script and the patterns in.
 		 *
 		 * Runs when this file is loaded. The registry loads only the winning
 		 * copy, so whichever plugin carries the newest profile registers them,
@@ -459,6 +541,11 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 			add_action( 'init', array( self::class, 'register_patterns' ) );
 			add_action( 'enqueue_block_editor_assets', array( self::class, 'enqueue_editor_script' ) );
 			add_filter( 'render_block', array( self::class, 'hide_blocks_bound_to_blank_fields' ), 10, 2 );
+			add_action( 'admin_menu', array( self::class, 'register_settings_page' ) );
+			// Old addresses: 7.2 reports a page that does not exist under the
+			// requested menu; earlier versions refuse access to it.
+			add_action( 'wp_admin_page_not_found', array( self::class, 'redirect_moved_page' ) );
+			add_action( 'admin_page_access_denied', array( self::class, 'redirect_moved_page' ) );
 		}
 
 		/**

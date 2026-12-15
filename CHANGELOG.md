@@ -13,6 +13,10 @@ Shelter Details in any block (#2).
 - **Three patterns** in a "Shelter" category: contact details, contact buttons, and a copyright and tax ID line. Each is built with the shelter's current details as its saved text, which WordPress shows if no ShelterKit plugin is active.
 - **`shelterkit-profile-bindings.js`,** the editor's half of the source. It gives the editor each field's value and the list of fields for the block's Attributes panel. Plain JavaScript, no build step, and every string comes from PHP.
 - **A binding may name a location,** reserved for the multiple locations planned next (#4). This version knows only `main`, which is also what a binding without a location means. A block bound to any other location keeps its saved text, in the editor and on the page, so where this copy is the one loaded it never shows the main location's details as its own.
+- **Shelter Details is always at Settings → Shelter Details,** registered by the copy that loads. Before, the plugin carrying the newest copy put the screen in its own menu, so it moved between Pets and Donations whenever the other one synced a newer copy.
+  - The screen ID is now `settings_page_shelterkit-profile`, and `ShelterKit_Profile::PAGE` holds its slug, which is unchanged.
+  - `add_settings_page()` still works for plugins written for 1.4.0, but ignores the menu it is given and never lists the screen twice.
+  - The old Pets address, `edit.php?post_type=vcps_pet&page=shelterkit-profile`, redirects to the new one, which WordPress would otherwise refuse.
 - **The sync script copies every file in `src/`, and itself.** A sync replaces `bin/sync-shelter-profile.sh` with the release's copy, and `--check` fails when they differ or a file is missing. Plugins on an older script copy this one by hand once.
 
 ## [1.4.0] - 2026-12-13
