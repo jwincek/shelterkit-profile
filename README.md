@@ -93,6 +93,8 @@ Bound to a link (a Button's or a Navigation link's URL), four fields become link
 
 Other fields leave a link alone, and so does an Image block.
 
+**A binding may name a location:** `{"key":"phone","location":"main"}`. This version knows only the main location, whose details are the fields above, and a binding without a location means it too. A block bound to any other location keeps its saved text, in the editor and on the page, so where an older copy is the one loaded it never shows the main location's details as its own. Other locations are planned (#4).
+
 **A block bound to a blank field is not printed,** so a missing phone leaves no empty paragraph and no Call us button that goes nowhere. If no ShelterKit plugin is active, WordPress shows each block's saved text instead.
 
 **Three patterns** appear in the editor's "Shelter" category:
@@ -115,7 +117,7 @@ These keep copies of different versions safe on the same site.
 5. **The registry's public methods are frozen.** Whichever plugin loads first defines `ShelterKit_Profile_Versions`, and that is not necessarily the plugin with the highest version. A newer plugin may be talking to an older registry. `SourceContractTest` fails if a public method is added, removed or changed.
 6. **The quoted `'shelterkit'` is the text domain and nothing else.** The sync rewrites every occurrence of it. Option names, hooks and menu slugs must never be exactly that string; `SourceContractTest` checks this.
 7. **Uninstalling a plugin must not delete `shelterkit_organization`.** The option belongs to the shelter, and other ShelterKit plugins may still use it.
-8. **Binding keys and pattern names are stored in post content.** A bound block saves `{"source":"shelterkit/profile","args":{"key":"phone"}}`, so never rename or remove a key, the source or a pattern name.
+8. **Binding keys and pattern names are stored in post content.** A bound block saves `{"source":"shelterkit/profile","args":{"key":"phone"}}`, so never rename or remove a key, the `location` argument, the `main` location, the source or a pattern name.
 9. **Everything in `src/` ships to every site of every plugin.** `SourceContractTest` lists the files, so adding one is a decision.
 
 ## Releasing
@@ -135,6 +137,7 @@ composer install
 bash bin/install-wp-tests.sh <db> <user> <pass> <host> 7.2   # an explicit version: "latest" is not a tag
 composer test        # PHPUnit against WordPress
 composer test:sync   # the sync script, against a throwaway plugin
+composer test:js     # the editor script, against a stub of wp.blocks (Node only)
 composer lint        # PHPCS
 ```
 
