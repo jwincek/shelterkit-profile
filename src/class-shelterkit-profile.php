@@ -593,19 +593,44 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 		}
 
 		/**
+		 * Whether a binding asks for the main location, the only one this
+		 * version knows.
+		 *
+		 * A binding may name a location: `{"key":"phone","location":"main"}`.
+		 * Without one it means the main location, whose details are the
+		 * fields above. A later version adds other locations; where this
+		 * version is the copy that loads, a block bound to one of them must
+		 * keep its saved text rather than show the main location's details as
+		 * if they were its own.
+		 *
+		 * @since 1.5.0
+		 *
+		 * @param mixed $source_args The binding's args.
+		 */
+		public static function binds_main_location( $source_args ): bool {
+			return ! is_array( $source_args ) || ! array_key_exists( 'location', $source_args ) || 'main' === $source_args['location'];
+		}
+
+		/**
 		 * The bindings source's value for one attribute of one block.
 		 *
 		 * A link field fills in a button's or a navigation link's url; any
 		 * field fills in text. Null leaves the block's own value, which is what
-		 * WordPress does for a binding it cannot resolve.
+		 * WordPress does for a binding it cannot resolve: a key that is not a
+		 * field, an attribute a field does not fill, or a location other than
+		 * the main one.
 		 *
 		 * @since 1.5.0
 		 *
-		 * @param array<string, mixed> $source_args    The binding's args: its key.
+		 * @param array<string, mixed> $source_args    The binding's args: its key, and optionally its location.
 		 * @param WP_Block|null        $block_instance The bound block.
 		 * @param string               $attribute_name The bound attribute.
 		 */
 		public static function binding_value( array $source_args, $block_instance, string $attribute_name ): ?string {
+			if ( ! self::binds_main_location( $source_args ) ) {
+				return null;
+			}
+
 			$key  = isset( $source_args['key'] ) && is_string( $source_args['key'] ) ? $source_args['key'] : '';
 			$name = $block_instance instanceof WP_Block ? $block_instance->name : '';
 
@@ -658,7 +683,9 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 		 * Leave out a block bound to a field the shelter has not filled in.
 		 *
 		 * Otherwise a blank phone would print an empty paragraph, or a Call us
-		 * button that goes nowhere.
+		 * button that goes nowhere. A binding to another location is not
+		 * judged here: its block keeps its saved text, as binding_value()
+		 * leaves it.
 		 *
 		 * @since 1.5.0
 		 *
@@ -674,6 +701,9 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 
 			foreach ( $bindings as $attribute => $binding ) {
 				if ( ! is_array( $binding ) || self::BINDING_SOURCE !== ( $binding['source'] ?? '' ) ) {
+					continue;
+				}
+				if ( ! self::binds_main_location( $binding['args'] ?? array() ) ) {
 					continue;
 				}
 				$key   = isset( $binding['args']['key'] ) && is_string( $binding['args']['key'] ) ? $binding['args']['key'] : '';

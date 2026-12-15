@@ -12,6 +12,7 @@ Shelter Details in any block (#2).
   - The copy that loads registers the source itself; plugins call nothing.
 - **Three patterns** in a "Shelter" category: contact details, contact buttons, and a copyright and tax ID line. Each is built with the shelter's current details as its saved text, which WordPress shows if no ShelterKit plugin is active.
 - **`shelterkit-profile-bindings.js`,** the editor's half of the source. It gives the editor each field's value and the list of fields for the block's Attributes panel. Plain JavaScript, no build step, and every string comes from PHP.
+- **A binding may name a location,** reserved for the multiple locations planned next (#4). This version knows only `main`, which is also what a binding without a location means. A block bound to any other location keeps its saved text, in the editor and on the page, so where this copy is the one loaded it never shows the main location's details as its own.
 - **The sync script copies every file in `src/`, and itself.** A sync replaces `bin/sync-shelter-profile.sh` with the release's copy, and `--check` fails when they differ or a file is missing. Plugins on an older script copy this one by hand once.
 
 ## [1.4.0] - 2026-12-13

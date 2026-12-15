@@ -35,6 +35,12 @@
 		return Object.prototype.hasOwnProperty.call( object, key );
 	}
 
+	// Only the main location exists in this version. A binding to another
+	// keeps its saved text, as it does on the page.
+	function bindsMainLocation( bindingArgs ) {
+		return ! has( bindingArgs, 'location' ) || 'main' === bindingArgs.location;
+	}
+
 	function escapeHtml( text ) {
 		return String( text )
 			.replace( /&/g, '&amp;' )
@@ -51,9 +57,12 @@
 			var blockName = args.select( 'core/block-editor' ).getBlockName( args.clientId );
 
 			Object.keys( args.bindings ).forEach( function ( attribute ) {
-				var key = ( args.bindings[ attribute ].args || {} ).key;
+				var bindingArgs = args.bindings[ attribute ].args || {};
+				var key = bindingArgs.key;
 
-				if ( 'url' === attribute ) {
+				if ( ! bindsMainLocation( bindingArgs ) ) {
+					return;
+				} else if ( 'url' === attribute ) {
 					if ( data.linkBlocks.indexOf( blockName ) !== -1 && has( data.links, key ) ) {
 						values[ attribute ] = data.links[ key ];
 					}

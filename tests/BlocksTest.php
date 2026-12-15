@@ -45,12 +45,13 @@ final class BlocksTest extends WP_UnitTestCase {
 	 * @param string               $html      The block's saved HTML.
 	 * @param array<string,string> $bindings  Attribute => field key.
 	 * @param array<string,mixed>  $attrs     Other attributes.
+	 * @param array<string,mixed>  $args      More args for every binding, such as a location.
 	 */
-	private function render( string $name, string $html, array $bindings, array $attrs = array() ): string {
+	private function render( string $name, string $html, array $bindings, array $attrs = array(), array $args = array() ): string {
 		foreach ( $bindings as $attribute => $key ) {
 			$attrs['metadata']['bindings'][ $attribute ] = array(
 				'source' => self::SOURCE,
-				'args'   => array( 'key' => $key ),
+				'args'   => array( 'key' => $key ) + $args,
 			);
 		}
 
@@ -67,8 +68,8 @@ final class BlocksTest extends WP_UnitTestCase {
 		);
 	}
 
-	private function paragraph( string $key, string $saved = 'Saved text' ): string {
-		return $this->render( 'core/paragraph', '<p>' . $saved . '</p>', array( 'content' => $key ) );
+	private function paragraph( string $key, string $saved = 'Saved text', array $args = array() ): string {
+		return $this->render( 'core/paragraph', '<p>' . $saved . '</p>', array( 'content' => $key ), array(), $args );
 	}
 
 	/**
@@ -79,11 +80,13 @@ final class BlocksTest extends WP_UnitTestCase {
 		$this->assertMatchesRegularExpression( '#<p(?: class="wp-block-paragraph")?>' . preg_quote( $text, '#' ) . '</p>#', $html );
 	}
 
-	private function button_href( string $key ): ?string {
+	private function button_href( string $key, array $args = array() ): ?string {
 		$html = $this->render(
 			'core/button',
 			'<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="https://saved.example/">Contact</a></div>',
-			array( 'url' => $key )
+			array( 'url' => $key ),
+			array(),
+			$args
 		);
 		$tags = new WP_HTML_Tag_Processor( $html );
 		return $tags->next_tag( 'a' ) ? $tags->get_attribute( 'href' ) : null;
@@ -188,6 +191,34 @@ final class BlocksTest extends WP_UnitTestCase {
 		$this->assertSame( '', trim( $this->paragraph( 'tax_id_line' ) ) );
 		$this->assertNull( $this->button_href( 'email' ), 'The button is left out, not printed without a link.' );
 		$this->assertStringContainsString( 'Paws &amp; Claws Rescue', $this->paragraph( 'name' ) );
+	}
+
+	public function test_the_main_location_can_be_named(): void {
+		ShelterKit_Profile::save( self::DETAILS );
+
+		$this->assertParagraph( '+1 (814) 555-0100 ext. 2', $this->paragraph( 'phone', 'Saved text', array( 'location' => 'main' ) ) );
+		$this->assertSame( 'tel:+18145550100', $this->button_href( 'phone', array( 'location' => 'main' ) ) );
+	}
+
+	/**
+	 * Other locations come in a later version. Where this one loads, a block
+	 * bound to one of them must not show the main location's details as if
+	 * they were its own.
+	 */
+	public function test_a_binding_to_another_location_keeps_its_saved_text(): void {
+		ShelterKit_Profile::save( self::DETAILS );
+		$thrift_store = array( 'location' => 'loc_7f3a' );
+
+		$this->assertParagraph( '814-555-0199', $this->paragraph( 'phone', '814-555-0199', $thrift_store ) );
+		$this->assertSame( 'https://saved.example/', $this->button_href( 'phone', $thrift_store ) );
+		$this->assertParagraph( 'Saved text', $this->paragraph( 'phone', 'Saved text', array( 'location' => '' ) ) );
+	}
+
+	public function test_a_binding_to_another_location_is_not_hidden_for_a_blank_main_field(): void {
+		ShelterKit_Profile::save( array( 'name' => 'Paws & Claws Rescue' ) );
+
+		$this->assertParagraph( '814-555-0199', $this->paragraph( 'phone', '814-555-0199', array( 'location' => 'loc_7f3a' ) ) );
+		$this->assertSame( '', trim( $this->paragraph( 'phone', 'Saved text', array( 'location' => 'main' ) ) ), 'The main location is still judged.' );
 	}
 
 	public function test_the_copyright_line_has_the_year_and_the_name(): void {

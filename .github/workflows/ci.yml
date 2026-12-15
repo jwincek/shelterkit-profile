@@ -40,6 +40,8 @@ jobs:
       # a syntax error would reach every plugin's editor.
       - name: Editor script syntax
         run: node --check src/shelterkit-profile-bindings.js
+      - name: Editor script tests
+        run: node tests/js/editor-script.js
 
   # The floor is a claim every plugin makes in its header. A type that is a
   # parse error on 8.1 (a standalone true, false or null) kills every plugin
