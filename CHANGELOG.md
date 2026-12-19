@@ -2,7 +2,7 @@
 
 Versions are `ShelterKit_Profile::VERSION`. Releases before 1.4.0 were made by hand inside the plugins named below. 1.4.0 is the first release from this repository.
 
-## [1.5.0] - Unreleased
+## [1.5.0] - 2026-12-18
 
 Shelter Details in any block (#2).
 
