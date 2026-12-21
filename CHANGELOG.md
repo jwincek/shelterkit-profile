@@ -2,6 +2,17 @@
 
 Versions are `ShelterKit_Profile::VERSION`. Releases before 1.4.0 were made by hand inside the plugins named below. 1.4.0 is the first release from this repository.
 
+## [Unreleased]
+
+The Brand color as one accent for every ShelterKit plugin (#12).
+
+- **Three custom properties on `:root`,** printed by the copy that loads, on the front end and in the editor's canvas: `--shelterkit-accent`, `--shelterkit-on-accent` and `--shelterkit-accent-hover`. Plugins read them between a block's own Accent and their own defaults, starting with each plugin's release that syncs this version.
+- **Without a Brand color, the accent is the theme's button colors,** changes made in the Site Editor included, when the theme has a `theme.json`. A translucent background is flattened onto the page. Otherwise nothing is printed.
+- **Text on the accent always reaches 4.5:1:** the theme's button text when it does, otherwise white, or black when white doesn't. The text reaches it on the hover shade too.
+- **New public methods:** `accent_colors()`, `brand_color()` and `block_color()`. `block_color()` replaces the copies Pets and Donations each carried.
+- **The Brand color field** now says that leaving it blank uses the theme's button colors. Its warning about white text on a light color is now a note that blocks put black text on it.
+- `white_text_contrast()` shares the new contrast code. Its results are unchanged.
+
 ## [1.5.0] - 2026-12-18
 
 Shelter Details in any block (#2).

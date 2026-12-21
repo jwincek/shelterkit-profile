@@ -1,6 +1,6 @@
 # ShelterKit Profile
 
-The shelter's own name, address, contact details, tax ID and brand color, stored once for every ShelterKit plugin, and the Shelter Details screen that edits them. Since 1.5.0 they also reach blocks: core blocks can show them, and three patterns are built from those blocks.
+The shelter's own name, address, contact details, tax ID and brand color, stored once for every ShelterKit plugin, and the Shelter Details screen that edits them. Since 1.5.0 they also reach blocks: core blocks can show them, and three patterns are built from those blocks. Since 1.6.0 the Brand color, or else the theme's button color, is one accent for every ShelterKit block.
 
 This repository is the profile's source. It is not a plugin and is never installed on a site. Each ShelterKit plugin carries its own copy in `includes/shelterkit/`, made from a tagged release by `bin/sync-shelter-profile.sh`.
 
@@ -22,7 +22,7 @@ Before this repository existed, the copies were maintained by hand, and they dri
 
 | File | What it is |
 |---|---|
-| `src/class-shelterkit-profile.php` | `ShelterKit_Profile`: the fields, reading and saving, the Shelter Details screen, and the blocks side: the bindings source and the patterns. |
+| `src/class-shelterkit-profile.php` | `ShelterKit_Profile`: the fields, reading and saving, the Shelter Details screen, and the blocks side: the bindings source, the patterns and the accent. |
 | `src/class-shelterkit-profile-versions.php` | `ShelterKit_Profile_Versions`: the registry that picks which copy loads. |
 | `src/shelterkit-profile-bindings.js` | The editor's half of the bindings source. Plain JavaScript, no build step. |
 | `bin/sync-shelter-profile.sh` | The script each plugin carries, unchanged, to make and check its copy. |
@@ -117,6 +117,40 @@ Each pattern is built from the shelter's details as they are now. Its saved text
 
 **The editor script** gives the editor each field's value and the list of fields, which the block's Attributes panel offers. Without it, WordPress gives the editor only a PHP source's name, so every bound block would read "Shelter Details". The script takes every string from PHP and has nothing to translate.
 
+## The accent
+
+Since 1.6.0, whichever copy loads prints one accent for every ShelterKit block, on the front end and in the editor's canvas (`enqueue_block_assets`), from the `shelterkit-accent` style handle (`ShelterKit_Profile::ACCENT_STYLE`):
+
+```css
+:root {
+	--shelterkit-accent: #7b2cbf;
+	--shelterkit-on-accent: #ffffff;
+	--shelterkit-accent-hover: #8f4cc9;
+}
+```
+
+- **The accent** is the Brand color. Without one, it is the theme's own button background (`styles.elements.button.color`), changes made in the Site Editor included. A translucent background is flattened onto the page background. A theme without a `theme.json` gives no accent, because its buttons are styled by its own CSS, and neither does a background that is transparent or not a hex color. With no accent nothing is printed, and each plugin keeps its own colors.
+- **The text on it** is the theme's button text, when the accent came from the theme and that text reaches 4.5:1 on it. Otherwise it is white when white reaches 4.5:1, and black when it doesn't. Black always does then.
+- **The hover shade** is the accent mixed 15% toward the text, or 15% away from it when that would take the text below 4.5:1. So the text reads on both, and the shade also suits a gradient's second stop.
+
+All three are six-digit hex colors, worked out in PHP. `ShelterKit_Profile::accent_colors()` returns them as `accent`, `on_accent` and `accent_hover`, with `source` (`brand` or `theme`), or an empty array when there is no accent. `ShelterKit_Profile::brand_color()` returns the Brand color alone, checked again with `sanitize_color()`, or ''.
+
+**In a plugin's stylesheet,** the shared accent sits between a block's own Accent and the plugin's defaults:
+
+```css
+.my-block__button {
+	background: var(--my-accent, var(--shelterkit-accent, #2271b1));
+	color: var(--my-on-accent, var(--shelterkit-on-accent, #fff));
+}
+.my-block__button:hover {
+	background: var(--my-accent-hover, var(--shelterkit-accent-hover, #135e96));
+}
+```
+
+A plugin that sets its own accent on a block must set that block's text and hover colors too. Otherwise the block inherits `--shelterkit-on-accent`, which was chosen for the shared accent, not for the block's.
+
+**`ShelterKit_Profile::block_color( $slug, $custom )`** turns a block's color attributes, as `withColors()` stores them, into a CSS value. A palette slug becomes `var(--wp--preset--color--slug)`, and a custom color must be a 3-, 4-, 6- or 8-digit hex color; anything else gives ''. It replaces the copies Pets and Donations each carried.
+
 ## Rules
 
 These keep copies of different versions safe on the same site.
@@ -131,6 +165,7 @@ These keep copies of different versions safe on the same site.
 8. **Binding keys and pattern names are stored in post content.** A bound block saves `{"source":"shelterkit/profile","args":{"key":"phone"}}`, so never rename or remove a key, the `location` argument, the `main` location, the source or a pattern name.
 9. **Everything in `src/` ships to every site of every plugin.** `SourceContractTest` lists the files, so adding one is a decision.
 10. **The screen stays at `options-general.php?page=shelterkit-profile`.** Plugins link to it and people bookmark it, so neither the slug nor the menu moves again.
+11. **The accent's custom properties are read by plugins' stylesheets.** Never rename or remove `--shelterkit-accent`, `--shelterkit-on-accent` or `--shelterkit-accent-hover`.
 
 ## Releasing
 
