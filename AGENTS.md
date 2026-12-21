@@ -9,7 +9,7 @@ This repository is not a plugin. Each ShelterKit plugin that carries the profile
 So:
 
 - **Code in `src/` must run on the plugins' floors,** PHP 8.1 and WordPress 6.9, next to a copy of any other version. An older copy may still be running, saving, or answering a newer plugin's calls.
-- **Fields, binding keys and pattern names are only ever added, and the registry's public methods never change,** not even by an addition, as the README's Rules say. They are stored in sites' databases and post content, or called by copies already installed.
+- **Fields, binding keys, pattern names and the accent's custom properties are only ever added, and the registry's public methods never change,** not even by an addition, as the README's Rules say. They are stored in sites' databases and post content, read by plugins' stylesheets, or called by copies already installed.
 - **`SourceContractTest` records promises to copies already on sites.** When it fails, the change is usually what needs rethinking. Update the test only for a deliberate decision, such as a new file in `src/`, and say so in the pull request.
 - **The quoted string `'shelterkit'` is the text domain and nothing else.** The sync rewrites every occurrence to the plugin's slug, so an option, hook or menu slug can never be exactly that string.
 - **A new file in `src/` ships to every site,** and `SourceContractTest` lists the files, so adding one is a decision to explain in the pull request.

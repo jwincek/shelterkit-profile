@@ -199,7 +199,7 @@ final class ProfileTest extends WP_UnitTestCase {
 
 	// ─── The screen ─────────────────────────────────────────────────────────
 
-	public function test_the_screen_offers_the_color_and_warns_when_white_text_is_hard_to_read(): void {
+	public function test_the_screen_offers_the_color_and_says_when_text_on_it_is_black(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 
 		ShelterKit_Profile::save( array( 'brand_color' => '#135e96' ) );
@@ -207,10 +207,13 @@ final class ProfileTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'id="shelterkit_brand_color"', $dark );
 		$this->assertStringContainsString( 'shelterkit-color-field', $dark );
 		$this->assertStringContainsString( 'value="#135e96"', $dark );
+		$this->assertStringContainsString( 'the theme&#039;s button colors', $dark, 'what leaving it blank does' );
 		$this->assertStringNotContainsString( '4.5:1 guideline', $dark );
 
 		ShelterKit_Profile::save( array( 'brand_color' => '#ffcc00' ) );
-		$this->assertStringContainsString( '4.5:1 guideline', $this->render_screen(), 'yellow under white text' );
+		$light = $this->render_screen();
+		$this->assertStringContainsString( '4.5:1 guideline', $light, 'yellow under white text' );
+		$this->assertStringContainsString( 'put black text on it', $light );
 	}
 
 	public function test_the_screen_refuses_a_user_who_cannot_manage_options(): void {
