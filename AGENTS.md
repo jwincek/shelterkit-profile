@@ -39,6 +39,7 @@ A person reviews and merges pull requests, and decides when to release. Agents p
 - **A release pull request** bumps `ShelterKit_Profile::VERSION` and its `@version` tag together, and adds the `CHANGELOG.md` entry. Version numbers come only from here, and two copies claiming one version collide.
 - **Never push a `v*` tag unless asked.** CI checks the tag against `VERSION`; plugins then sync from it.
 - **After a release, each plugin that carries the profile needs its own pull request:** run `bin/sync-shelter-profile.sh vX.Y.Z` there, regenerate the plugin's translation template if it commits one, and add a changelog line.
+- **Put every `@` word in backticks** in commit messages, pull request descriptions, issues, comments and release notes, docblock tags such as `@since` and `@param` included. GitHub links a bare one to the account of that name, and in a pull request, issue or comment notifies that person.
 
 ## This repository is public
 
