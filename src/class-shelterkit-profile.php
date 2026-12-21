@@ -37,7 +37,7 @@
  * reads on it, and falls back to the theme's own button colors.
  *
  * @package ShelterKit
- * @version 1.5.0
+ * @version 1.6.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -50,7 +50,7 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 	 */
 	class ShelterKit_Profile {
 
-		public const VERSION = '1.5.0';
+		public const VERSION = '1.6.0';
 
 		/**
 		 * The block bindings source. Stored in post content by every block

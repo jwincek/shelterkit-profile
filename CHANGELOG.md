@@ -2,7 +2,7 @@
 
 Versions are `ShelterKit_Profile::VERSION`. Releases before 1.4.0 were made by hand inside the plugins named below. 1.4.0 is the first release from this repository.
 
-## [Unreleased]
+## [1.6.0] - 2026-12-21
 
 The Brand color as one accent for every ShelterKit plugin (#12).
 
