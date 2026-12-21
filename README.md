@@ -35,13 +35,13 @@ Copy `bin/sync-shelter-profile.sh` from a release into the plugin's `bin/`. Then
 
 ```php
 require_once __DIR__ . '/includes/shelterkit/class-shelterkit-profile-versions.php';
-ShelterKit_Profile_Versions::register( '1.5.0', __DIR__ . '/includes/shelterkit/class-shelterkit-profile.php' );
+ShelterKit_Profile_Versions::register( '1.6.0', __DIR__ . '/includes/shelterkit/class-shelterkit-profile.php' );
 ```
 
 Then:
 
 ```sh
-bin/sync-shelter-profile.sh v1.5.0   # make or replace the copy from a release
+bin/sync-shelter-profile.sh v1.6.0   # make or replace the copy from a release
 bin/sync-shelter-profile.sh --check  # fail unless the copy is exactly that release
 ```
 
