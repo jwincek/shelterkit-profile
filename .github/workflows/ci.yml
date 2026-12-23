@@ -7,7 +7,34 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  # The checks every ShelterKit plugin runs, from shelterkit-dev, on the
+  # ShelterKit Shelter Details plugin at the top of this repository: PHPCS,
+  # php -l from Requires PHP to the newest PHP, PHPUnit on every WordPress
+  # version from Requires at least to Tested up to, the version check, the
+  # shared scripts, and the built package with Plugin Check.
+  #
+  # No translation template is committed (pot-exclude stays empty):
+  # WordPress.org builds one from the code, and a committed one would need
+  # regenerating with every string change in src/.
+  shared:
+    name: Shared CI
+    permissions:
+      contents: read
+      pull-requests: write   # Plugin Check comments on the pull request
+    uses: jwincek/shelterkit-dev/.github/workflows/ci-plugin.yml@v1.4.0
+    with:
+      slug: shelterkit-shelter-details
+      wp-versions: '["6.9", "7.1", "7.2"]'
+      integration-command: composer test
+
   # Plugins clone a release by its tag and refuse it unless the tag and
   # ShelterKit_Profile::VERSION agree, so a mismatched tag is caught here,
   # before any plugin tries it.
@@ -25,40 +52,17 @@ jobs:
           fi
           echo "Tag ${GITHUB_REF_NAME} matches VERSION ${version}."
 
-  lint:
-    name: PHPCS
+  # No build step and no bundler: the editor script ships as written, so a
+  # syntax error would reach every plugin's editor.
+  editor-script:
+    name: Editor script
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.1"
-          tools: composer
-      - run: composer install --no-interaction --prefer-dist
-      - run: composer lint
-      # No build step and no bundler: the editor script ships as written, so
-      # a syntax error would reach every plugin's editor.
-      - name: Editor script syntax
+      - name: Syntax
         run: node --check src/shelterkit-profile-bindings.js
-      - name: Editor script tests
+      - name: Tests
         run: node tests/js/editor-script.js
-
-  # The floor is a claim every plugin makes in its header. A type that is a
-  # parse error on 8.1 (a standalone true, false or null) kills every plugin
-  # that carries the copy, and nothing newer notices.
-  syntax:
-    name: PHP ${{ matrix.php }} syntax
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        php: ["8.1", "8.2", "8.3", "8.4"]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ matrix.php }}
-      - run: for f in src/*.php includes/shelterkit/*.php *.php; do php -l "$f"; done
 
   sync:
     name: Sync script
@@ -68,53 +72,19 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: "8.1"
+          coverage: none
       - run: bash tests/sync/test-sync.sh
       - name: The plugin's copy is src/
         run: SHELTERKIT_PROFILE_SOURCE="$PWD" bin/sync-shelter-profile.sh --check
 
-  tests:
-    name: PHP ${{ matrix.php }} Tests (WP ${{ matrix.wp }})
+  # The one check branch protection requires, so a job renamed in
+  # shelterkit-dev's workflow can't leave a required check that never reports.
+  ci-passed:
+    name: CI passed
+    if: always()
+    needs: [shared, release-tag, editor-script, sync]
     runs-on: ubuntu-latest
-    # The range the ShelterKit plugins support: "Requires at least" 6.9 on the
-    # lowest PHP, and "Tested up to" 7.2 on the lowest and the newest.
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - php: "8.1"
-            wp: "6.9"
-          - php: "8.1"
-            wp: "7.1"
-          - php: "8.1"
-            wp: "7.2"
-          - php: "8.4"
-            wp: "7.2"
-    services:
-      mysql:
-        image: mysql:8.0
-        env:
-          MYSQL_ROOT_PASSWORD: root
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=5
-    env:
-      WP_TESTS_DIR: /tmp/wordpress-tests-lib
-      WP_CORE_DIR: /tmp/wordpress
     steps:
-      - uses: actions/checkout@v7
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ matrix.php }}
-          tools: composer
-          extensions: mysqli
-      - run: composer install --no-interaction --prefer-dist
-      - name: Ensure MySQL client is available
-        run: which mysqladmin || { sudo apt-get update && sudo apt-get install -y mysql-client; }
-      # An explicit version: in wordpress-develop "latest" is not a tag.
-      - name: Install WP test suite
-        run: bash bin/install-wp-tests.sh wordpress_test root root "127.0.0.1:3306" ${{ matrix.wp }}
-      - run: composer test
+      - name: Every job passed or was skipped
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

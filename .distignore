@@ -1,0 +1,30 @@
+# What the ShelterKit Shelter Details plugin leaves out. bin/build-dist.sh, the
+# Plugin Check job and the WordPress.org deploy all read this file, so they ship
+# the same files: the main file, readme.txt, uninstall.php, LICENSE and the
+# plugin's copy in includes/shelterkit/.
+#
+# src/ is the profile's source, which every ShelterKit plugin copies. The plugin
+# ships its own copy of it instead, made by `composer plugin:copy` with the
+# plugin's text domain.
+/.git
+/.github
+/.gitignore
+/.gitattributes
+/.distignore
+/.wordpress-org
+/.phpunit.result.cache
+/bin
+/build
+/node_modules
+/src
+/tests
+/vendor
+/composer.json
+/composer.lock
+/phpcs.xml.dist
+/phpunit.xml.dist
+/README.md
+/CHANGELOG.md
+/AGENTS.md
+/CLAUDE.md
+/SECURITY.md

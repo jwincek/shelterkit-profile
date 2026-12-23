@@ -1,0 +1,74 @@
+name: Release
+
+# Builds the ShelterKit Shelter Details plugin from a version tag.
+#
+# Until WordPress.org approves the plugin, nothing is published: every tag gets
+# a dry run, which checks the tag, the versions and the release notes, builds
+# and checks the package, and keeps the zip with the run for 14 days. A zip
+# handed out before approval would install under a folder WordPress.org might
+# not keep, and never update (#25).
+#
+# Once the plugin is approved under the slug below, set the repository variable
+# PUBLISH_PLUGIN to true and add the SVN_USERNAME and SVN_PASSWORD secrets.
+# Each tag then attaches the zip to a GitHub release and deploys the same files
+# to WordPress.org.
+#
+# Tags are also what the ShelterKit plugins sync the profile from, whether or
+# not anything is published. ci.yml checks each tag against
+# ShelterKit_Profile::VERSION.
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to build again (e.g. v1.8.0)'
+        required: true
+        type: string
+  # Pull requests that change what a release builds or checks get a dry run.
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .distignore
+      - CHANGELOG.md
+      - bin/build-dist.sh
+      - bin/versions.php
+      - composer.json
+      - readme.txt
+      - shelterkit-shelter-details.php
+      - uninstall.php
+      - includes/**
+
+permissions:
+  contents: read
+
+jobs:
+  dry-run:
+    name: Release dry run
+    if: github.event_name == 'pull_request' || vars.PUBLISH_PLUGIN != 'true'
+    uses: jwincek/shelterkit-dev/.github/workflows/release-plugin.yml@v1.4.0
+    with:
+      slug: shelterkit-shelter-details
+      tag: ${{ inputs.tag }}
+      dry-run: true
+      pre-build-command: bin/versions.php check ${TAG:+"$TAG"}
+      notes-command: >-
+        awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 { found = 1; next } found && /^## / { exit } found' CHANGELOG.md | sed -e '/./,$!d'
+
+  publish:
+    name: Release
+    if: github.event_name != 'pull_request' && vars.PUBLISH_PLUGIN == 'true'
+    permissions:
+      contents: write
+    uses: jwincek/shelterkit-dev/.github/workflows/release-plugin.yml@v1.4.0
+    with:
+      slug: shelterkit-shelter-details
+      tag: ${{ inputs.tag }}
+      pre-build-command: bin/versions.php check "$TAG"
+      notes-command: >-
+        awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 { found = 1; next } found && /^## / { exit } found' CHANGELOG.md | sed -e '/./,$!d'
+    secrets:
+      SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+      SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}

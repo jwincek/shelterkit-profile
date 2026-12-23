@@ -14,6 +14,7 @@ So:
 - **The quoted string `'shelterkit'` is the text domain and nothing else.** The sync rewrites every occurrence to the plugin's slug, so an option, hook or menu slug can never be exactly that string.
 - **A new file in `src/` ships to every site,** and `SourceContractTest` lists the files, so adding one is a decision to explain in the pull request.
 - **`includes/shelterkit/` is generated from `src/`.** Never edit it. After changing `src/`, run `composer plugin:copy` and commit the result; CI fails while the two differ.
+- **Everything in `bin/` except `sync-shelter-profile.sh` is a copy from shelterkit-dev.** Never edit those copies: change them in shelterkit-dev, and update them here with `bin/sync-shelterkit-dev.sh`.
 
 ## Checking a change
 
@@ -23,6 +24,8 @@ composer test        # PHPUnit against WordPress
 composer test:sync   # the sync script, against a throwaway plugin
 composer test:js     # the editor script, against a stub of wp.blocks
 composer plugin:check  # the plugin's copy matches src/
+bin/versions.php check # every version agrees
+bin/build-dist.sh --zip  # the plugin's zip, as a release builds it
 ```
 
 The README's "Developing" section explains the test library and how to try an unreleased change in a real plugin with `SHELTERKIT_PROFILE_SOURCE`. A plugin's `--check` fails until the change is released and synced from its tag, which is the point.
@@ -38,8 +41,8 @@ Several changes are already designed in open issues: Locations (#4 and #5), a pl
 A person reviews and merges pull requests, and decides when to release. Agents prepare both, and don't merge.
 
 - **Work on a branch** and open a pull request.
-- **A release pull request** bumps `ShelterKit_Profile::VERSION` and its `@version` tag together, bumps the plugin's `Version` header and readme `Stable tag` to match, runs `composer plugin:copy`, and adds the `CHANGELOG.md` entry. Version numbers come only from here, and two copies claiming one version collide.
-- **Never push a `v*` tag unless asked.** CI checks the tag against `VERSION`; plugins then sync from it.
+- **A release pull request** bumps `ShelterKit_Profile::VERSION` and its `@version` tag together, runs `bin/versions.php set X.Y.Z` (the plugin's header, the readme's `Stable tag` and the dated `CHANGELOG.md` heading), adds the readme's changelog section, and runs `composer plugin:copy`. Version numbers come only from here, and two copies claiming one version collide.
+- **Never push a `v*` tag unless asked.** CI checks the tag against `VERSION`, and `release.yml` builds the plugin from it; plugins then sync from it. Don't set the `PUBLISH_PLUGIN` variable or add WordPress.org secrets: the account owner does that once the plugin is approved.
 - **After a release, each plugin that carries the profile needs its own pull request:** run `bin/sync-shelter-profile.sh vX.Y.Z` there, regenerate the plugin's translation template if it commits one, and add a changelog line.
 - **Put every `@` word in backticks** in commit messages, pull request descriptions, issues, comments and release notes, docblock tags such as `@since` and `@param` included. GitHub links a bare one to the account of that name, and in a pull request, issue or comment notifies that person.
 

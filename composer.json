@@ -36,5 +36,22 @@
         "test:js": "node tests/js/editor-script.js",
         "plugin:copy": "SHELTERKIT_PROFILE_SOURCE=. bin/sync-shelter-profile.sh",
         "plugin:check": "SHELTERKIT_PROFILE_SOURCE=. bin/sync-shelter-profile.sh --check"
+    },
+    "extra": {
+        "shelterkit-dev": {
+            "build-allow": [
+                "uninstall.php",
+                "LICENSE",
+                "includes"
+            ],
+            "build-require": [
+                "uninstall.php",
+                "LICENSE",
+                "includes/shelterkit/class-shelterkit-profile.php",
+                "includes/shelterkit/class-shelterkit-profile-versions.php",
+                "includes/shelterkit/class-shelterkit-profile-schema.php",
+                "includes/shelterkit/shelterkit-profile-bindings.js"
+            ]
+        }
     }
 }
