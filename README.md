@@ -32,6 +32,8 @@ The ShelterKit Shelter Details plugin doesn't replace the copies. WordPress.org 
 | `shelterkit-shelter-details.php` | The ShelterKit Shelter Details plugin's main file: it registers the plugin's copy. |
 | `includes/shelterkit/` | The plugin's copy of `src/`, made by `composer plugin:copy`. Never edited by hand. |
 | `readme.txt`, `uninstall.php` | The plugin's WordPress.org readme, and its uninstall file, which deletes nothing. |
+| `.wordpress-org/` | The plugin's WordPress.org banner, icon and screenshots. A published release syncs it to the plugin's `assets/` there. |
+| `assets-src/` | Their sources: the icon and banner SVGs, the script that renders them, and the demo content and script for the screenshots. See [`assets-src/README.md`](assets-src/README.md). |
 | `.distignore` | What the plugin's build leaves out: everything but the main file, `readme.txt`, `uninstall.php`, `LICENSE` and `includes/`. |
 | `bin/build-dist.sh`, `bin/versions.php` and the other shared scripts | Copies from [shelterkit-dev](https://github.com/jwincek/shelterkit-dev), as every ShelterKit plugin carries. Everything in `bin/` is one, except `sync-shelter-profile.sh`. |
 
@@ -46,6 +48,7 @@ The repository root is also a plugin, ShelterKit Shelter Details, with the slug 
 - **Its version is the profile's.** The header's `Version`, the `register()` call and the readme's `Stable tag` all equal `ShelterKit_Profile::VERSION`, and `PluginTest` fails if they don't.
 - **CI checks it as every ShelterKit plugin is checked,** with shelterkit-dev's shared workflow: PHPCS, `php -l` from PHP 8.1 to the newest PHP, PHPUnit on every WordPress version from `Requires at least` to `Tested up to`, `bin/versions.php check`, the shared scripts, and the built zip with Plugin Check. The profile's own jobs sit beside it, and branch protection requires only the last one, "CI passed".
 - **A tag builds the zip and publishes nothing yet.** `release.yml` checks the tag, the versions and the release notes, builds and checks the zip, and keeps it with the run for 14 days. A zip handed out before WordPress.org approves the slug would install under a folder it might not keep, and never update. Once the plugin is approved, set the repository variable `PUBLISH_PLUGIN` to `true` and add the `SVN_USERNAME` and `SVN_PASSWORD` secrets: each tag then attaches the zip to a GitHub release and deploys it to WordPress.org.
+- **Its WordPress.org banner, icon and screenshots are in `.wordpress-org/`,** made from the sources in `assets-src/`. The art follows the ShelterKit plugins' shared system, with a house and an "i" badge. The screenshots show a fictional shelter, and `assets-src/README.md` says how to render and capture them again. Before every build, the release workflow checks that the screenshots and the readme's captions agree.
 - **No translation template is committed.** WordPress.org builds one from the code, and a committed one would need regenerating with every string change in `src/`.
 
 ## Using it in a plugin
@@ -263,9 +266,10 @@ These keep copies of different versions safe on the same site.
 1. Change `src/`, and bump `ShelterKit_Profile::VERSION` and its `@version` tag together.
 2. Run `bin/versions.php set X.Y.Z`. It sets the plugin's `Version` header and the readme's `Stable tag`, and turns `CHANGELOG.md`'s `## [Unreleased]` into `## [X.Y.Z]` with today's date. Then add a `= X.Y.Z =` section to the readme's changelog by hand.
 3. Run `composer plugin:copy`, which updates the plugin's copy and its `register()` version.
-4. Open a PR and merge it once CI is green. `bin/versions.php check`, `PluginTest` and the release dry run fail if any of the versions disagree.
-5. Tag the merge commit `vX.Y.Z` and push the tag. CI checks that the tag matches `VERSION`, and `release.yml` builds the plugin's zip.
-6. In each plugin, on a branch:
+4. If the change alters something a screenshot shows, such as the Shelter Details screen, the editor's field list or Site Health's section, capture the screenshots again, as `assets-src/README.md` describes.
+5. Open a PR and merge it once CI is green. `bin/versions.php check`, `PluginTest` and the release dry run fail if any of the versions disagree.
+6. Tag the merge commit `vX.Y.Z` and push the tag. CI checks that the tag matches `VERSION`, and `release.yml` builds the plugin's zip.
+7. In each plugin, on a branch:
    - run `bin/sync-shelter-profile.sh vX.Y.Z`, which also updates the script;
    - regenerate the POT;
    - add a line to the plugin's changelog.
@@ -283,6 +287,7 @@ composer plugin:copy   # remake the plugin's copy after changing src/
 composer plugin:check  # the plugin's copy matches src/
 bin/versions.php check # every version agrees
 bin/build-dist.sh --zip  # build the plugin into build/, as a release does
+bin/check-screenshots.sh # the screenshots and the readme's captions agree
 ```
 
 When Dependabot moves the shelterkit-dev pins in the workflows, run `bin/sync-shelterkit-dev.sh` on its branch and push the result: CI fails until the shared scripts match the release the pins name.

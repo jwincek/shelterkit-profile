@@ -26,11 +26,14 @@ composer test:js     # the editor script, against a stub of wp.blocks
 composer plugin:check  # the plugin's copy matches src/
 bin/versions.php check # every version agrees
 bin/build-dist.sh --zip  # the plugin's zip, as a release builds it
+bin/check-screenshots.sh # the screenshots and the readme's captions agree
 ```
 
 The README's "Developing" section explains the test library and how to try an unreleased change in a real plugin with `SHELTERKIT_PROFILE_SOURCE`. A plugin's `--check` fails until the change is released and synced from its tag, which is the point.
 
 A fix comes with the test that would have caught it, and that test fails once the fix is reverted. Try it.
+
+A change to something a WordPress.org screenshot shows, such as the Shelter Details screen, the editor's field list or Site Health's section, needs the screenshots captured again. `assets-src/README.md` explains how, on a throwaway site with the fictional demo shelter. Never capture them on a site with a real shelter's details.
 
 ## Planned changes
 

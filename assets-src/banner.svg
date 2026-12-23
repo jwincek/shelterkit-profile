@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 772 250" width="772" height="250" role="img" aria-label="ShelterKit Shelter Details">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#17A398"/>
+      <stop offset="55%" stop-color="#0E7E76"/>
+      <stop offset="100%" stop-color="#095B55"/>
+    </linearGradient>
+    <linearGradient id="badge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FBBF3C"/>
+      <stop offset="100%" stop-color="#EE9613"/>
+    </linearGradient>
+    <path id="housemark" d="M102 46 L174 108 L158 108 L158 184 L46 184 L46 108 L30 108 Z" stroke-width="12" stroke-linejoin="round"/>
+    <mask id="housemask">
+      <rect width="256" height="256" fill="black"/>
+      <use href="#housemark" fill="white" stroke="white"/>
+      <rect x="88" y="138" width="28" height="60" rx="6" fill="black"/>
+    </mask>
+  </defs>
+
+  <rect width="772" height="250" fill="url(#bg)"/>
+
+  <!-- Oversized houses as background texture, faint and clipped by the edge:
+       the same device Pets uses with its paw and Donations with its heart. -->
+  <g fill="#FFFFFF" stroke="#FFFFFF" opacity="0.055">
+    <use href="#housemark" transform="translate(600,-24) scale(1.45)"/>
+    <use href="#housemark" transform="translate(452,104) scale(0.8)"/>
+  </g>
+
+  <!-- Icon mark, same placement and scale as the other ShelterKit banners. -->
+  <g transform="translate(46,44) scale(0.72)">
+    <g mask="url(#housemask)">
+      <rect width="256" height="256" fill="#FFFFFF"/>
+    </g>
+    <circle cx="192" cy="192" r="56" fill="#0B6E67"/>
+    <circle cx="192" cy="192" r="46" fill="url(#badge)"/>
+    <g fill="#FFFFFF">
+      <circle cx="192" cy="168" r="8.5"/>
+      <rect x="184.5" y="182" width="15" height="34" rx="4"/>
+    </g>
+  </g>
+
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+    <!-- 41px: "ShelterKit Shelter Details" is 26 characters, and at 41px it
+         ends where the Donations title does at 50px. Looser letter-spacing
+         than the others, which looked cramped at this size. Baselines and the
+         pill row match the other banners. -->
+    <text x="248" y="116" fill="#FFFFFF" font-size="41" font-weight="700" letter-spacing="-0.4">ShelterKit Shelter Details</text>
+    <text x="250" y="156" fill="#BFF0EA" font-size="19" font-weight="400">Your shelter’s details, entered once, shown everywhere</text>
+    <!-- Weight 500: these PNGs are rendered with Chrome, which draws 600 in
+         Helvetica Neue as bold, heavier than the other banners' pills. -->
+    <g font-size="16" font-weight="500" fill="#0B5F59">
+      <rect x="250" y="176" width="123" height="30" rx="15" fill="#BFF0EA" opacity="0.95"/>
+      <text x="311.5" y="196" text-anchor="middle">Core blocks</text>
+      <rect x="383" y="176" width="149" height="30" rx="15" fill="#BFF0EA" opacity="0.95"/>
+      <text x="457.5" y="196" text-anchor="middle">Structured data</text>
+      <rect x="542" y="176" width="124" height="30" rx="15" fill="#BFF0EA" opacity="0.95"/>
+      <text x="604" y="196" text-anchor="middle">Social Icons</text>
+    </g>
+  </g>
+</svg>

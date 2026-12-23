@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="ShelterKit Shelter Details">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#17A398"/>
+      <stop offset="100%" stop-color="#0B6E67"/>
+    </linearGradient>
+    <linearGradient id="badge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FBBF3C"/>
+      <stop offset="100%" stop-color="#EE9613"/>
+    </linearGradient>
+
+    <!-- House glyph, for the shelter, centred on x=102 like the Events
+         calendar so the badge keeps clear space; the ring crops the body's
+         corner as it crops the calendar's. The outline is stroked with round
+         joins to soften the corners, and the door is punched through so the
+         background gradient shows in it. -->
+    <mask id="housemask">
+      <rect width="256" height="256" fill="black"/>
+      <path d="M102 46 L174 108 L158 108 L158 184 L46 184 L46 108 L30 108 Z" fill="white" stroke="white" stroke-width="12" stroke-linejoin="round"/>
+      <rect x="88" y="138" width="28" height="60" rx="6" fill="black"/>
+    </mask>
+  </defs>
+
+  <rect width="256" height="256" rx="56" fill="url(#bg)"/>
+
+  <g mask="url(#housemask)">
+    <rect width="256" height="256" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Badge in the same corner slot Pets, Donations and Events use. Shelter
+       Details holds the shelter's details, so the symbol is an "i". Drawn
+       solid, like the Donations plus: a white disc with the "i" punched out
+       read as a plain dot at the 40px search-row size. -->
+  <circle cx="192" cy="192" r="56" fill="#0B6E67"/>
+  <circle cx="192" cy="192" r="46" fill="url(#badge)"/>
+  <g fill="#FFFFFF">
+    <circle cx="192" cy="168" r="8.5"/>
+    <rect x="184.5" y="182" width="15" height="34" rx="4"/>
+  </g>
+</svg>

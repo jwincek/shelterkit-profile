@@ -76,6 +76,14 @@ The screen, the accent, Site Health and structured data do. Patterns and connect
 
 No. It is off until you check **Describe this site as an animal shelter in its structured data** under Settings → Shelter Details, and it needs an address, phone number or email to say anything.
 
+== Screenshots ==
+
+1. Settings → Shelter Details: the shelter's name, address, contact details and Brand color, entered once.
+2. Social media profiles, and the switch that describes the shelter to search engines.
+3. The contact details and social links patterns on a page in Twenty Twenty-Five. Every line comes from Shelter Details, and only services with a profile show an icon.
+4. Any paragraph, heading or button can show a detail: pick it from the block's Attributes panel, which lists each field with its current value.
+5. Site Health's Info tab says which copy of Shelter Details is running, here beside the one bundled in ShelterKit Pets, and which details are filled in.
+
 == Changelog ==
 
 = 1.7.0 =

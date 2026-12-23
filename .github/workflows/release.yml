@@ -13,6 +13,11 @@ name: Release
 # Each tag then attaches the zip to a GitHub release and deploys the same files
 # to WordPress.org.
 #
+# Before each build, bin/check-screenshots.sh checks that every
+# .wordpress-org/screenshot-N.png has the Nth caption in readme.txt, and the
+# other way round. The publish job deploys .wordpress-org/ to the plugin's
+# assets/ on WordPress.org.
+#
 # Tags are also what the ShelterKit plugins sync the profile from, whether or
 # not anything is published. ci.yml checks each tag against
 # ShelterKit_Profile::VERSION.
@@ -33,7 +38,9 @@ on:
       - .github/workflows/release.yml
       - .distignore
       - CHANGELOG.md
+      - .wordpress-org/**
       - bin/build-dist.sh
+      - bin/check-screenshots.sh
       - bin/versions.php
       - composer.json
       - readme.txt
@@ -53,7 +60,7 @@ jobs:
       slug: shelterkit-shelter-details
       tag: ${{ inputs.tag }}
       dry-run: true
-      pre-build-command: bin/versions.php check ${TAG:+"$TAG"}
+      pre-build-command: bin/versions.php check ${TAG:+"$TAG"} && bin/check-screenshots.sh
       notes-command: >-
         awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 { found = 1; next } found && /^## / { exit } found' CHANGELOG.md | sed -e '/./,$!d'
 
@@ -66,7 +73,7 @@ jobs:
     with:
       slug: shelterkit-shelter-details
       tag: ${{ inputs.tag }}
-      pre-build-command: bin/versions.php check "$TAG"
+      pre-build-command: bin/versions.php check "$TAG" && bin/check-screenshots.sh
       notes-command: >-
         awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 { found = 1; next } found && /^## / { exit } found' CHANGELOG.md | sed -e '/./,$!d'
     secrets:

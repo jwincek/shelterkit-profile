@@ -619,7 +619,7 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 				<h1><?php esc_html_e( 'Shelter Details', 'shelterkit' ); ?></h1>
 
 				<p class="description">
-					<?php esc_html_e( 'Entered once and used everywhere the shelter identifies itself — printed kennel cards, and anything else in the ShelterKit family that needs an address.', 'shelterkit' ); ?>
+					<?php esc_html_e( 'Entered once and used everywhere the shelter identifies itself: in blocks and patterns on your site, and in every ShelterKit plugin.', 'shelterkit' ); ?>
 				</p>
 
 				<?php if ( $saved ) : ?>
