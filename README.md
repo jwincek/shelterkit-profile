@@ -24,6 +24,7 @@ Before this repository existed, the copies were maintained by hand, and they dri
 |---|---|
 | `src/class-shelterkit-profile.php` | `ShelterKit_Profile`: the fields, reading and saving, the Shelter Details screen, the blocks side (the bindings source, the patterns and the accent), and Site Health. |
 | `src/class-shelterkit-profile-versions.php` | `ShelterKit_Profile_Versions`: the registry that picks which copy loads. |
+| `src/class-shelterkit-profile-schema.php` | `ShelterKit_Profile_Schema`: the shelter in structured data, for search engines. Loaded by the copy of `class-shelterkit-profile.php` that wins, from beside itself. Since 1.7.0 |
 | `src/shelterkit-profile-bindings.js` | The editor's half of the bindings source. Plain JavaScript, no build step. |
 | `bin/sync-shelter-profile.sh` | The script each plugin carries, unchanged, to make and check its copy. |
 
@@ -163,6 +164,27 @@ Since 1.7.0, whichever copy loads adds two things to **Tools → Site Health**. 
 
 ShelterKit Pets 3.2.0 to 3.4.0 add a test with the same ID themselves, on a site with pets. Site Health keys tests by ID and the profile adds its own at priority 5, so while one of those is installed the site shows one row, with Pets' wording. Never rename the ID. A plugin that syncs 1.7.0 or later should remove its own copy of the test, and any row in its own Info section that repeats the profile's.
 
+## Structured data
+
+Since 1.7.0, a **Search engines** checkbox on Shelter Details describes the site to search engines as a schema.org [AnimalShelter](https://schema.org/AnimalShelter), from the shelter's details: its name, website (or the home page), phone, email, Tax ID and address, leaving out whatever is blank. Whichever copy loads does this; a plugin adds nothing.
+
+- **Off by default,** because it changes what search engines are told about a site.
+- **Nothing is printed until an address, phone or email is filled in.** The name alone doesn't count, since it falls back to the site title. A half-filled description, a local business with no way to reach it, is worse than none.
+- **Its own option, `shelterkit_structured_data`** (`ShelterKit_Profile_Schema::OPTION`), `'1'` when on and `''` when off. It isn't a field of `shelterkit_organization`: it's a setting rather than a detail of the shelter, and an unticked checkbox isn't posted, which the profile's merging save can't tell from a field another copy doesn't know. The checkbox posts a hidden field beside it, and the setting changes only when that arrives.
+
+SEO plugins already describe the site as an Organization, and two descriptions of the same organization are worse than one. So what it does depends on the SEO plugin:
+
+| SEO plugin | What it does |
+| --- | --- |
+| None | Prints its own JSON-LD block in `wp_head`, on every page |
+| SEOPress | Changes the type SEOPress prints from `Organization` to `AnimalShelter`. A type the shelter chose there is left alone |
+| Slim SEO, The SEO Framework | Changes the first `Organization` node in the graph they print to `AnimalShelter`. The rest of the node stays |
+| Yoast SEO, Rank Math, All in One SEO | Nothing. There is no adapter for them yet, and printing a second organization beside theirs would be worse |
+
+The filters were read from each plugin's own source. Site Health's Info section has a "Structured data" row saying which of these applies.
+
+**ShelterKit Pets 1.3.0 to 3.4.0 carry their own copy,** `Petsync\Schema\Animal_Shelter`, with their own checkbox and setting (`animal_shelter_schema` in `petsync_settings`). While one of those is active, the profile's copy does nothing at all, so a page never gets two blocks and the screen never shows two checkboxes. That class name is the one place the source names a plugin's own code; `SourceContractTest` allows exactly it, in this one file. A plugin that syncs 1.7.0 or later should remove its own copy and carry its setting over by writing `shelterkit_structured_data` once.
+
 ## Rules
 
 These keep copies of different versions safe on the same site.
@@ -173,7 +195,7 @@ These keep copies of different versions safe on the same site.
 4. **Fields are only ever added.** Never rename or remove one, because an older copy may still read or write it.
 5. **The registry's public methods are frozen.** Whichever plugin loads first defines `ShelterKit_Profile_Versions`, and that is not necessarily the plugin with the highest version. A newer plugin may be talking to an older registry. `SourceContractTest` fails if a public method is added, removed or changed.
 6. **The quoted `'shelterkit'` is the text domain and nothing else.** The sync rewrites every occurrence of it. Option names, hooks and menu slugs must never be exactly that string; `SourceContractTest` checks this.
-7. **Uninstalling a plugin must not delete `shelterkit_organization`.** The option belongs to the shelter, and other ShelterKit plugins may still use it.
+7. **Uninstalling a plugin must not delete `shelterkit_organization` or `shelterkit_structured_data`.** They belong to the shelter, and other ShelterKit plugins may still use them.
 8. **Binding keys and pattern names are stored in post content.** A bound block saves `{"source":"shelterkit/profile","args":{"key":"phone"}}`, so never rename or remove a key, the `location` argument, the `main` location, the source or a pattern name.
 9. **Everything in `src/` ships to every site of every plugin.** `SourceContractTest` lists the files, so adding one is a decision.
 10. **The screen stays at `options-general.php?page=shelterkit-profile`.** Plugins link to it and people bookmark it, so neither the slug nor the menu moves again.

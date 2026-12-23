@@ -15,7 +15,14 @@ declare( strict_types = 1 );
 
 final class SourceContractTest extends WP_UnitTestCase {
 
-	private const FILES = array( 'class-shelterkit-profile.php', 'class-shelterkit-profile-versions.php' );
+	private const FILES = array( 'class-shelterkit-profile.php', 'class-shelterkit-profile-versions.php', 'class-shelterkit-profile-schema.php' );
+
+	/**
+	 * The one place a plugin's own name may appear: the structured data steps
+	 * aside while a ShelterKit Pets from before 1.7.0 prints its own, and
+	 * only that class says so. Exactly this literal, in exactly this file.
+	 */
+	private const OLDER_COPY_LITERAL = "'Petsync\\\\Schema\\\\Animal_Shelter'";
 
 	private const GETTEXT = array(
 		'__',
@@ -87,6 +94,12 @@ final class SourceContractTest extends WP_UnitTestCase {
 	public function test_the_files_carry_no_namespace_and_no_plugins_naming(): void {
 		foreach ( self::FILES as $file ) {
 			$src = $this->source( $file );
+
+			if ( 'class-shelterkit-profile-schema.php' === $file ) {
+				$this->assertSame( 1, substr_count( $src, self::OLDER_COPY_LITERAL ), 'the older copy is named once, in OLDER_COPIES' );
+				$this->assertMatchesRegularExpression( '/private const OLDER_COPIES = array\( ' . preg_quote( self::OLDER_COPY_LITERAL, '/' ) . ' \);/', $src );
+				$src = str_replace( self::OLDER_COPY_LITERAL, '', $src );
+			}
 
 			$this->assertDoesNotMatchRegularExpression( '/^\s*namespace\s+/m', $src, "$file must not be namespaced" );
 			$this->assertMatchesRegularExpression( '/if\s*\(\s*!\s*class_exists\(/', $src, "$file must guard its own definition" );
@@ -188,7 +201,7 @@ final class SourceContractTest extends WP_UnitTestCase {
 		$files = array_map( 'basename', (array) glob( dirname( __DIR__ ) . '/src/*' ) );
 		sort( $files );
 		$this->assertSame(
-			array( 'class-shelterkit-profile-versions.php', 'class-shelterkit-profile.php', 'shelterkit-profile-bindings.js' ),
+			array( 'class-shelterkit-profile-schema.php', 'class-shelterkit-profile-versions.php', 'class-shelterkit-profile.php', 'shelterkit-profile-bindings.js' ),
 			$files
 		);
 	}
