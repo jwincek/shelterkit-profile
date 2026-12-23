@@ -61,11 +61,18 @@ cmp -s "${plugin}/includes/shelterkit/shelterkit-profile-bindings.js" "${HERE}/s
   || fail "the editor script differs from the source"
 ok "the editor script is copied as it is"
 
-grep -q "'shelterkit'" "${plugin}/includes/shelterkit/class-shelterkit-profile.php" \
-  && fail "the placeholder domain survived"
-want="$(grep -c "'shelterkit'" "${HERE}/src/class-shelterkit-profile.php")"
-got="$(grep -c "'example-shelter'" "${plugin}/includes/shelterkit/class-shelterkit-profile.php")"
-[ "$want" = "$got" ] || fail "expected ${want} rewritten lines, found ${got}"
+want=0
+got=0
+for f in "${HERE}"/src/*.php; do
+  copy="${plugin}/includes/shelterkit/$(basename "$f")"
+  grep -q "'shelterkit'" "$copy" && fail "the placeholder domain survived in $(basename "$f")"
+  w="$(grep -c "'shelterkit'" "$f" || true)"
+  g="$(grep -c "'example-shelter'" "$copy" || true)"
+  [ "$w" = "$g" ] || fail "expected ${w} rewritten lines in $(basename "$f"), found ${g}"
+  want=$((want + w))
+  got=$((got + g))
+done
+[ "$got" -gt 0 ] || fail "no line was rewritten"
 ok "the domain is rewritten to the plugin's Text Domain header (${got} lines)"
 
 grep -q "'shelterkit-profile'" "${plugin}/includes/shelterkit/class-shelterkit-profile.php" \
@@ -75,10 +82,11 @@ grep -q "shelterkit_organization" "${plugin}/includes/shelterkit/class-shelterki
 ok "the menu slug and the option name are untouched"
 
 # Apart from the domain, the copy is the source byte for byte.
-if ! diff <(sed "s/'example-shelter'/'shelterkit'/g" "${plugin}/includes/shelterkit/class-shelterkit-profile.php") \
-  "${HERE}/src/class-shelterkit-profile.php" > /dev/null; then
-  fail "the copy differs from the source in more than the domain"
-fi
+for f in "${HERE}"/src/*.php; do
+  if ! diff <(sed "s/'example-shelter'/'shelterkit'/g" "${plugin}/includes/shelterkit/$(basename "$f")") "$f" > /dev/null; then
+    fail "the copy of $(basename "$f") differs from the source in more than the domain"
+  fi
+done
 cmp -s "${plugin}/includes/shelterkit/class-shelterkit-profile-versions.php" "${HERE}/src/class-shelterkit-profile-versions.php" \
   || fail "the registry differs from the source"
 ok "nothing else changes"
@@ -87,7 +95,9 @@ grep -q "ShelterKit_Profile_Versions::register( '${VERSION}', __DIR__" "${plugin
   || fail "the register() version was not set to ${VERSION}"
 ok "register() now passes ${VERSION}"
 
-php -l "${plugin}/includes/shelterkit/class-shelterkit-profile.php" > /dev/null || fail "the copy does not parse"
+for f in "${plugin}"/includes/shelterkit/*.php; do
+  php -l "$f" > /dev/null || fail "the copy of $(basename "$f") does not parse"
+done
 ok "the copy parses"
 
 # --- checking a copy ---------------------------------------------------------

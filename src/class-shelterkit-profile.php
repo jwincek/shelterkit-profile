@@ -38,7 +38,9 @@
  *
  * Since 1.7.0 Site Health checks that the shelter's contact details are
  * filled in, whichever plugins are active, and its Info tab says which copy
- * of the profile loaded.
+ * of the profile loaded. And, once switched on, the shelter is described to
+ * search engines as an AnimalShelter: class-shelterkit-profile-schema.php
+ * beside this file, which this file loads.
  *
  * @package ShelterKit
  * @version 1.6.0
@@ -727,6 +729,10 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 				'value' => $value,
 				'debug' => $debug,
 			);
+
+			if ( class_exists( 'ShelterKit_Profile_Schema' ) ) {
+				$fields['structured_data'] = ShelterKit_Profile_Schema::site_health_row();
+			}
 
 			$info[ self::SITE_HEALTH_SECTION ] = array(
 				'label'       => __( 'ShelterKit Shelter Details', 'shelterkit' ),
@@ -1570,4 +1576,8 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 	}
 
 	ShelterKit_Profile::boot();
+
+	// The structured data, from the same release as this file. Loaded only
+	// by the copy that wins, so a plugin's older copy beside it never runs.
+	require_once __DIR__ . '/class-shelterkit-profile-schema.php';
 }
