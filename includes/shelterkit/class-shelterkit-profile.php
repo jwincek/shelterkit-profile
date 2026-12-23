@@ -45,7 +45,7 @@
  * its own service.
  *
  * @package ShelterKit
- * @version 1.7.0
+ * @version 1.8.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -58,7 +58,7 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 	 */
 	class ShelterKit_Profile {
 
-		public const VERSION = '1.7.0';
+		public const VERSION = '1.8.0';
 
 		/**
 		 * The block bindings source. Stored in post content by every block

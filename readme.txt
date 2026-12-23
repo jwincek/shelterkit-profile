@@ -4,7 +4,7 @@ Tags: animal shelter, rescue, contact information, structured data, block bindin
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.7.0
+Stable tag: 1.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -85,6 +85,10 @@ No. It is off until you check **Describe this site as an animal shelter in its s
 5. Site Health's Info tab says which copy of Shelter Details is running, here beside the one bundled in ShelterKit Pets, and which details are filled in.
 
 == Changelog ==
+
+= 1.8.0 =
+* The first release as a plugin of its own. ShelterKit Pets and ShelterKit Donations keep their own copy, and whichever is newest runs.
+* The Shelter Details screen's introduction no longer mentions a ShelterKit Pets feature.
 
 = 1.7.0 =
 * A Site Health test, "Shelter contact details", and a Shelter Details section in Site Health's Info tab.

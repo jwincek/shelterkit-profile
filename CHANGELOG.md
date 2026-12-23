@@ -2,7 +2,9 @@
 
 Versions are `ShelterKit_Profile::VERSION`. Releases before 1.4.0 were made by hand inside the plugins named below. 1.4.0 is the first release from this repository.
 
-## [Unreleased]
+## [1.8.0] - 2026-12-23
+
+The profile as a plugin of its own, ShelterKit Shelter Details, ready to submit to WordPress.org (#25): its main file and readme, the shared CI and release workflow, and its listing art and screenshots. `src/` changes in one string.
 
 - **The repository is also a plugin, ShelterKit Shelter Details** (`shelterkit-shelter-details`), to submit to WordPress.org (#25). Its main file registers a copy of `src/` in `includes/shelterkit/`, made by `composer plugin:copy` with the plugin's own text domain, so on a site with ShelterKit Pets or Donations the highest version still loads. It has a WordPress.org readme, and uninstalling it deletes nothing, since the shelter's details are shared. `src/` is unchanged, and the plugins keep their copies.
 - **The plugin is checked and built as every ShelterKit plugin is,** with shelterkit-dev v1.4.0's shared workflows and scripts (#25): PHPCS, `php -l` up to the newest PHP, PHPUnit on WordPress 6.9 to 7.2 and on the newest PHP, `bin/versions.php`, and the built zip with Plugin Check. CI now ends with one "CI passed" job for branch protection.
