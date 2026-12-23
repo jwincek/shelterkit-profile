@@ -209,16 +209,22 @@ final class SiteHealthTest extends WP_UnitTestCase {
 		}
 	}
 
-	public function test_every_field_but_the_brand_color_has_a_row(): void {
+	/**
+	 * The Brand color has its own row, and the social profiles share one,
+	 * which names the services filled in.
+	 */
+	public function test_every_field_but_the_brand_color_and_social_profiles_has_a_row(): void {
 		$fields = $this->section()['fields'];
 
 		foreach ( array_keys( ShelterKit_Profile::fields() ) as $field ) {
-			if ( 'brand_color' === $field ) {
-				$this->assertArrayNotHasKey( 'field_brand_color', $fields );
+			if ( 'brand_color' === $field || str_starts_with( $field, 'social_' ) ) {
+				$this->assertArrayNotHasKey( 'field_' . $field, $fields );
 				continue;
 			}
 			$this->assertArrayHasKey( 'field_' . $field, $fields );
 		}
+		$this->assertArrayHasKey( 'brand_color', $fields );
+		$this->assertArrayHasKey( 'social', $fields );
 	}
 
 	public function test_a_missing_name_says_the_site_title_is_used(): void {

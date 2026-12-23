@@ -161,6 +161,7 @@ final class SourceContractTest extends WP_UnitTestCase {
 			'copyright',
 			// 1.7.0.
 			'address_phone',
+			'social',
 		);
 
 		$this->assertSame( array(), array_values( array_diff( $released, array_keys( ShelterKit_Profile::binding_fields() ) ) ) );

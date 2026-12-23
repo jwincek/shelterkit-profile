@@ -29,9 +29,13 @@ const DATA = {
 	source: 'shelterkit/profile',
 	label: 'Shelter Details',
 	linkBlocks: [ 'core/button', 'core/navigation-link', 'core/navigation-submenu' ],
-	fields: [ { key: 'name', label: 'Shelter name' }, { key: 'phone', label: 'Phone' } ],
-	text: { name: 'Paws & Claws <Rescue>', phone: '+1 (814) 555-0100' },
+	fields: [ { key: 'name', label: 'Shelter name' }, { key: 'phone', label: 'Phone' }, { key: 'social', label: 'Social profile' } ],
+	text: { name: 'Paws & Claws <Rescue>', phone: '+1 (814) 555-0100', social: '' },
 	links: { phone: 'tel:+18145550100' },
+	socialKey: 'social',
+	socialBlock: 'core/social-link',
+	socialServices: [ 'facebook', 'instagram', 'bluesky' ],
+	social: { facebook: 'https://www.facebook.com/pawsandclaws', bluesky: 'https://bsky.app/profile/pawsandclaws.example' },
 };
 
 // Objects made inside the vm context have that context's prototypes, which
@@ -39,22 +43,55 @@ const DATA = {
 const plain = ( value ) => JSON.parse( JSON.stringify( value ) );
 
 const source = load( DATA );
-const values = ( blockName, bindings ) => plain( source.getValues( {
-	select: () => ( { getBlockName: () => blockName } ),
+const values = ( blockName, bindings, attributes = {} ) => plain( source.getValues( {
+	select: () => ( { getBlockName: () => blockName, getBlockAttributes: () => attributes } ),
 	clientId: 'client-1',
 	bindings,
 } ) );
+const social = { url: { args: { key: 'social' } } };
 
 const tests = {
 	'it registers the source with the label from PHP'() {
 		assert.equal( source.name, 'shelterkit/profile' );
 		assert.equal( source.label, 'Shelter Details' );
 	},
-	'the fields list offers every field as a string'() {
-		assert.deepEqual( plain( source.getFieldsList() ), [
+	'the fields list offers every field but the social profile as a string'() {
+		const expected = [
 			{ label: 'Shelter name', type: 'string', args: { key: 'name' } },
 			{ label: 'Phone', type: 'string', args: { key: 'phone' } },
-		] );
+		];
+		assert.deepEqual( plain( source.getFieldsList() ), expected );
+		assert.deepEqual( plain( source.getFieldsList( { context: {} } ) ), expected );
+		assert.deepEqual( plain( source.getFieldsList( { context: { showLabels: undefined } } ) ), expected );
+	},
+	'inside Social Icons, the fields list offers only the social profile'() {
+		const only = [ { label: 'Social profile', type: 'string', args: { key: 'social' } } ];
+		assert.deepEqual( plain( source.getFieldsList( { context: { showLabels: false } } ) ), only );
+		assert.deepEqual( plain( source.getFieldsList( { context: { showLabels: true } } ) ), only );
+	},
+	'it asks for the context Social Icons passes its icons'() {
+		assert.deepEqual( plain( source.usesContext ), [ 'showLabels' ] );
+	},
+	'a Social Icon links to the profile for its own service'() {
+		assert.deepEqual( values( 'core/social-link', social, { service: 'facebook' } ), { url: 'https://www.facebook.com/pawsandclaws' } );
+		assert.deepEqual( values( 'core/social-link', social, { service: 'bluesky' } ), { url: 'https://bsky.app/profile/pawsandclaws.example' } );
+	},
+	'a service kept but not filled in gets no link, and another keeps its own'() {
+		assert.deepEqual( values( 'core/social-link', social, { service: 'instagram' } ), { url: '' } );
+		// Not even as undefined, which the editor would take as the link.
+		const raw = ( attributes ) => Object.keys( source.getValues( {
+			select: () => ( { getBlockName: () => 'core/social-link', getBlockAttributes: () => attributes } ),
+			clientId: 'client-1',
+			bindings: social,
+		} ) );
+		assert.deepEqual( raw( { service: 'github' } ), [] );
+		assert.deepEqual( raw( {} ), [] );
+	},
+	'the social profile fills only a Social Icon\'s link'() {
+		assert.deepEqual( values( 'core/button', social, { service: 'facebook' } ), {} );
+		assert.deepEqual( values( 'core/navigation-link', social, { service: 'facebook' } ), {} );
+		assert.deepEqual( values( 'core/paragraph', { content: { args: { key: 'social' } } } ), { content: '' } );
+		assert.deepEqual( values( 'core/social-link', { url: { args: { key: 'phone' } } }, { service: 'facebook' } ), {} );
 	},
 	'rich text is escaped, an attribute is not'() {
 		assert.deepEqual( values( 'core/paragraph', { content: { args: { key: 'name' } } } ), { content: 'Paws &amp; Claws &lt;Rescue&gt;' } );

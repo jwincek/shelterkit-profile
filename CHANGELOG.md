@@ -4,7 +4,7 @@ Versions are `ShelterKit_Profile::VERSION`. Releases before 1.4.0 were made by h
 
 ## [Unreleased]
 
-What ShelterKit Pets did for the shelter's details, moved into the profile, so sites without Pets get it too: Site Health (#15), the address and phone on one line (#14), and the AnimalShelter structured data (#13).
+What ShelterKit Pets did for the shelter's details, moved into the profile, so sites without Pets get it too: Site Health (#15), the address and phone on one line (#14), and the AnimalShelter structured data (#13). And the shelter's social profiles, for Social Icons (#10).
 
 - **A Site Health test, "Shelter contact details",** added by the copy that loads, whichever plugins are active. It is "recommended" until an address, phone or email is filled in, with a link to Shelter Details, and its wording names no plugin. It keeps the ID Pets used, `shelterkit_profile_contact_details`, now `ShelterKit_Profile::SITE_HEALTH_TEST`, so a site still running Pets 3.2.0 to 3.4.0 shows one row, with Pets' wording.
 - **A "ShelterKit Shelter Details" section in Site Health's Info tab:** the version loaded and the plugin folder it came from, every copy registered, which fields are filled in (never what they hold), whether a Brand color is set, and the accent's colors.
@@ -12,6 +12,11 @@ What ShelterKit Pets did for the shelter's details, moved into the profile, so s
 - **AnimalShelter structured data,** in a new file, `class-shelterkit-profile-schema.php`, which the copy that loads loads from beside itself. A "Search engines" checkbox on Shelter Details switches it on; it's off by default and stored in its own option, `shelterkit_structured_data`. With no SEO plugin, every page gets a JSON-LD block built from the shelter's details, once an address, phone or email is filled in. With SEOPress, Slim SEO or The SEO Framework, the organization they already describe becomes an AnimalShelter and nothing is added. With Yoast SEO, Rank Math or All in One SEO, nothing happens. Site Health's Info section says which applies.
   - **Moved from ShelterKit Pets 3.4.0,** with its checkbox wording, apart from one description: the details are described on every page, not on pet pages, and an email alone is enough.
   - **While Pets 1.3.0 to 3.4.0 is active,** with its own copy, the profile's does nothing, so a page never gets two descriptions and the screen never shows two checkboxes.
+- **Social profiles in Shelter Details,** in a "Social media" section: Facebook, Instagram, TikTok, YouTube, X, Bluesky, Threads, LinkedIn and Mastodon, stored as `social_facebook` and so on. Only an `https://` address is kept; an `http://` one is saved as `https://`, and anything else as blank. New public methods: `social_services()`, `social_profiles()` and `sanitize_social_url()`.
+- **A Social Icon's link can be bound to Shelter Details,** with a new binding key, `social`. The profile makes core's Social Icon `url` bindable. An icon links to the profile for its own service, and isn't printed while that profile is blank; an icon for another service keeps its own link. The editor offers `social` only on a Social Icon, and only `social` there.
+- **A "Shelter social links" pattern** for footers: Social Icons with a bound icon for all nine services, so a profile filled in later appears without the page being edited.
+- **The AnimalShelter structured data lists the social profiles** as `sameAs`.
+- **Site Health's Info section** names the services with a profile, never the addresses.
 - **`binding_value()` is for plugins to call too,** from an older bindings source of their own, so its signature is now fixed.
 - **Fixed:** a stored field that isn't text, such as an array written by other code, read as "Array" with a PHP warning, wherever the profile was read. It now reads as blank.
 
