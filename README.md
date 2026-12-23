@@ -91,6 +91,7 @@ Since 1.5.0, whichever copy loads registers the following when its file loads. A
 |---|---|
 | `name` | The shelter name, or the site title when it is blank |
 | `address` | The address on one line, skipping blank parts |
+| `address_phone` | The address and phone on one line, `12 Main Street, Franklin · 814-555-0100`, or whichever of the two is filled in. Not the email. Since 1.7.0 |
 | `street_address`, `locality`, `region`, `postal_code`, `country` | One part of the address |
 | `phone`, `email`, `url`, `tax_id` | The field as entered |
 | `tax_id_line` | `Tax ID: 12-3456789`, translatable |
@@ -103,6 +104,8 @@ Bound to a link (a Button's or a Navigation link's URL), four fields become link
 - `address` searches a map for the address. That link defaults to Google Maps, and the `shelterkit_profile_directions_url` filter changes it.
 
 Other fields leave a link alone, and so does an Image block.
+
+**A plugin with an older source of its own** can hand its bindings to the profile's callback, `ShelterKit_Profile::binding_value( $source_args, $block_instance, $attribute_name )`, as ShelterKit Pets plans to for its `petsync/shelter` (#14). Its signature never changes. A block bound to such a source isn't left out when its field is blank, because only `shelterkit/profile` bindings are checked for that.
 
 **A binding may name a location:** `{"key":"phone","location":"main"}`. This version knows only the main location, whose details are the fields above, and a binding without a location means it too. A block bound to any other location keeps its saved text, in the editor and on the page, so where an older copy is the one loaded it never shows the main location's details as its own. Other locations are planned (#4).
 

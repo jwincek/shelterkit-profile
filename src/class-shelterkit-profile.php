@@ -818,6 +818,7 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 		 * The Brand color is not here: it is a color, not text.
 		 *
 		 * @since 1.5.0
+		 * @since 1.7.0 `address_phone`, the address and phone on one line.
 		 *
 		 * @return array<string, string>
 		 */
@@ -827,6 +828,7 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 			return array(
 				'name'           => $labels['name'],
 				'address'        => __( 'Address, on one line', 'shelterkit' ),
+				'address_phone'  => __( 'Address and phone, on one line', 'shelterkit' ),
 				'street_address' => $labels['street_address'],
 				'locality'       => $labels['locality'],
 				'region'         => $labels['region'],
@@ -858,6 +860,24 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 
 			if ( 'address' === $key ) {
 				return self::address_line();
+			}
+
+			// One line for where there's room for one, such as a kennel card
+			// or a footer: whichever of the two is filled in, and no separator
+			// unless both are. The email isn't part of it, so a site with only
+			// an email gets '' and the block is left out.
+			if ( 'address_phone' === $key ) {
+				$address = self::address_line();
+				$phone   = trim( $profile['phone'] );
+				if ( '' === $address || '' === $phone ) {
+					return '' === $address ? $phone : $address;
+				}
+				return sprintf(
+					/* translators: 1: the shelter's address, on one line; 2: its phone number. */
+					__( '%1$s · %2$s', 'shelterkit' ),
+					$address,
+					$phone
+				);
 			}
 
 			if ( 'copyright' === $key ) {
@@ -968,6 +988,9 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 		 * WordPress does for a binding it cannot resolve: a key that is not a
 		 * field, an attribute a field does not fill, or a location other than
 		 * the main one.
+		 *
+		 * A plugin with an older bindings source of its own may hand its
+		 * bindings to this, so the signature never changes.
 		 *
 		 * @since 1.5.0
 		 *
