@@ -36,6 +36,10 @@
  * The copy that loads prints it as custom properties, with a text color that
  * reads on it, and falls back to the theme's own button colors.
  *
+ * Since 1.7.0 Site Health checks that the shelter's contact details are
+ * filled in, whichever plugins are active, and its Info tab says which copy
+ * of the profile loaded.
+ *
  * @package ShelterKit
  * @version 1.6.0
  */
@@ -144,6 +148,24 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 		private const PARENT = 'options-general.php';
 
 		/**
+		 * The contact details test's ID in Tools → Site Health.
+		 *
+		 * ShelterKit Pets 3.2.0 to 3.4.0 add a test with this ID themselves,
+		 * and Site Health keys tests by ID, so a site shows one row however
+		 * many copies add it. Never rename it.
+		 *
+		 * @since 1.7.0
+		 */
+		public const SITE_HEALTH_TEST = 'shelterkit_profile_contact_details';
+
+		/**
+		 * The key of the profile's section in Site Health's Info tab.
+		 *
+		 * @since 1.7.0
+		 */
+		public const SITE_HEALTH_SECTION = 'shelterkit-profile';
+
+		/**
 		 * Field => sanitiser. The list IS the schema: everything else here
 		 * iterates it, so adding a field is one line.
 		 *
@@ -243,6 +265,9 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 		 * Never returns a partial array: a caller reading ['phone'] on a shelter
 		 * that has not filled it in gets '' rather than a notice.
 		 *
+		 * @since 1.7.0 A stored value that isn't text, such as an array written
+		 *              by other code, reads as '' instead of a PHP warning.
+		 *
 		 * @return array<string, string>
 		 */
 		public static function all(): array {
@@ -251,7 +276,7 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 
 			$out = array();
 			foreach ( array_keys( self::fields() ) as $field ) {
-				$out[ $field ] = isset( $stored[ $field ] ) ? (string) $stored[ $field ] : '';
+				$out[ $field ] = isset( $stored[ $field ] ) && is_scalar( $stored[ $field ] ) ? (string) $stored[ $field ] : '';
 			}
 
 			// The shelter's name falls back to the site title, which is what the
@@ -544,11 +569,222 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 			<?php
 		}
 
+		// ─── Site Health ────────────────────────────────────────────────────
+
+		/**
+		 * Add the contact details test to Tools → Site Health.
+		 *
+		 * Hooked at priority 5. ShelterKit Pets 3.2.0 to 3.4.0 add a test with
+		 * the same ID at the default priority, on a site with pets, so while
+		 * one of them is installed its wording about kennel cards replaces
+		 * this one.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @param mixed $tests Site Health's tests, by type and ID.
+		 * @return array<string, mixed>
+		 */
+		public static function add_site_health_tests( $tests ): array {
+			$tests = is_array( $tests ) ? $tests : array();
+			if ( ! isset( $tests['direct'] ) || ! is_array( $tests['direct'] ) ) {
+				$tests['direct'] = array();
+			}
+
+			$tests['direct'][ self::SITE_HEALTH_TEST ] = array(
+				'label' => __( 'Shelter contact details', 'shelterkit' ),
+				'test'  => array( self::class, 'site_health_contact_details' ),
+			);
+
+			return $tests;
+		}
+
+		/**
+		 * Whether the shelter's address, phone or email is filled in.
+		 *
+		 * "Recommended" at most: a site works without them, but blocks bound
+		 * to them are left out, and nothing a plugin prints can say how to
+		 * reach the shelter. The wording holds for any mix of plugins. The
+		 * name alone doesn't count, because it falls back to the site title.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @return array<string, mixed> A Site Health result.
+		 */
+		public static function site_health_contact_details(): array {
+			$filled = self::has_contact_details();
+
+			return array(
+				'test'        => self::SITE_HEALTH_TEST,
+				'status'      => $filled ? 'good' : 'recommended',
+				'label'       => $filled
+					? __( 'Your shelter\'s contact details are filled in', 'shelterkit' )
+					: __( 'Your shelter\'s contact details are missing', 'shelterkit' ),
+				'badge'       => array(
+					'label' => __( 'ShelterKit', 'shelterkit' ),
+					'color' => 'blue',
+				),
+				'description' => '<p>' . esc_html(
+					$filled
+						? __( 'ShelterKit blocks, and anything your ShelterKit plugins print, can show visitors how to reach the shelter.', 'shelterkit' )
+						: __( 'ShelterKit blocks that show the shelter\'s address, phone number or email are left out of your pages, and anything your ShelterKit plugins print goes without them.', 'shelterkit' )
+				) . '</p>',
+				'actions'     => $filled
+					? ''
+					// The screen's address is fixed (README, rule 10), and
+					// menu_page_url() gives '' in Site Health's weekly check,
+					// which runs without the admin menu.
+					: sprintf( '<p><a href="%s">%s</a></p>', esc_url( admin_url( self::PARENT . '?page=' . self::PAGE ) ), esc_html__( 'Enter your shelter\'s details', 'shelterkit' ) ),
+			);
+		}
+
+		/**
+		 * A section in Site Health's Info tab, for support questions.
+		 *
+		 * It says which copy loaded, which copies are present and which fields
+		 * are filled in, never what they hold: people paste "Copy site info to
+		 * clipboard" into public forums. The accent's colors are listed,
+		 * because every page prints them anyway.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @param mixed $info Site Health's Info sections.
+		 * @return array<string, mixed>
+		 */
+		public static function add_site_health_info( $info ): array {
+			$info   = is_array( $info ) ? $info : array();
+			$stored = get_option( self::OPTION, array() );
+			$stored = is_array( $stored ) ? $stored : array();
+
+			$fields = array(
+				'version' => array(
+					'label' => __( 'Version loaded', 'shelterkit' ),
+					'value' => self::copy_text( self::VERSION, __FILE__, false ),
+					'debug' => self::copy_text( self::VERSION, __FILE__, true ),
+				),
+			);
+
+			$copies = class_exists( 'ShelterKit_Profile_Versions' ) ? ShelterKit_Profile_Versions::registered() : array();
+			uksort( $copies, 'version_compare' );
+			$copies = array_reverse( $copies, true );
+			$value  = array();
+			$debug  = array();
+			foreach ( $copies as $version => $file ) {
+				$value[] = self::copy_text( (string) $version, (string) $file, false );
+				$debug[] = self::copy_text( (string) $version, (string) $file, true );
+			}
+			$fields['copies'] = array(
+				'label' => __( 'Copies present', 'shelterkit' ),
+				'value' => $value ? implode( '; ', $value ) : __( 'None registered', 'shelterkit' ),
+				'debug' => $debug ? implode( '; ', $debug ) : 'none registered',
+			);
+
+			foreach ( self::labels() as $field => $label ) {
+				if ( 'brand_color' === $field ) {
+					continue;
+				}
+				$filled = isset( $stored[ $field ] ) && is_scalar( $stored[ $field ] ) && '' !== (string) $stored[ $field ];
+				if ( $filled ) {
+					$value = __( 'Filled in', 'shelterkit' );
+					$debug = 'filled in';
+				} elseif ( 'name' === $field ) {
+					$value = __( 'Missing, so the site title is used', 'shelterkit' );
+					$debug = 'missing, site title used';
+				} else {
+					$value = __( 'Missing', 'shelterkit' );
+					$debug = 'missing';
+				}
+				$fields[ 'field_' . $field ] = array(
+					'label' => $label,
+					'value' => $value,
+					'debug' => $debug,
+				);
+			}
+
+			$brand                 = '' !== self::brand_color();
+			$fields['brand_color'] = array(
+				'label' => __( 'Brand color', 'shelterkit' ),
+				'value' => $brand ? __( 'Set', 'shelterkit' ) : __( 'Not set', 'shelterkit' ),
+				'debug' => $brand ? 'set' : 'not set',
+			);
+
+			$accent = self::accent_colors();
+			if ( ! $accent ) {
+				$value = __( 'None, so each plugin uses its own colors', 'shelterkit' );
+				$debug = 'none';
+			} else {
+				if ( 'brand' === $accent['source'] ) {
+					/* translators: 1: the accent, a hex color; 2: the text color on it; 3: the hover shade. */
+					$format = __( 'From the Brand color: %1$s, with %2$s text, %3$s on hover', 'shelterkit' );
+				} else {
+					/* translators: 1: the accent, a hex color; 2: the text color on it; 3: the hover shade. */
+					$format = __( 'From the theme\'s button colors: %1$s, with %2$s text, %3$s on hover', 'shelterkit' );
+				}
+				$value = sprintf( $format, $accent['accent'], $accent['on_accent'], $accent['accent_hover'] );
+				$debug = sprintf( '%s, %s on %s, hover %s', $accent['source'], $accent['on_accent'], $accent['accent'], $accent['accent_hover'] );
+			}
+			$fields['accent'] = array(
+				'label' => __( 'Accent', 'shelterkit' ),
+				'value' => $value,
+				'debug' => $debug,
+			);
+
+			$info[ self::SITE_HEALTH_SECTION ] = array(
+				'label'       => __( 'ShelterKit Shelter Details', 'shelterkit' ),
+				'description' => __( 'Which copy of Shelter Details loaded, and which of its fields are filled in. What they hold is never listed.', 'shelterkit' ),
+				'fields'      => $fields,
+			);
+
+			return $info;
+		}
+
+		/**
+		 * A copy of the profile as text: its version, and the plugin folder
+		 * that carries it.
+		 *
+		 * Only the folder's name, never the path, which would show how the
+		 * server is laid out.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @param string $version Its version.
+		 * @param string $file    Its class-shelterkit-profile.php.
+		 * @param bool   $debug   English, for the copied site info.
+		 */
+		private static function copy_text( string $version, string $file, bool $debug ): string {
+			$file   = wp_normalize_path( $file );
+			$folder = '';
+			$roots  = array(
+				WP_PLUGIN_DIR   => '',
+				WPMU_PLUGIN_DIR => 'mu-plugins/',
+			);
+			foreach ( $roots as $root => $prefix ) {
+				$root = trailingslashit( wp_normalize_path( (string) $root ) );
+				if ( str_starts_with( $file, $root ) ) {
+					$folder = $prefix . strtok( substr( $file, strlen( $root ) ), '/' );
+					break;
+				}
+			}
+
+			if ( '' === $folder ) {
+				if ( $debug ) {
+					return sprintf( '%s, outside the plugins folder', $version );
+				}
+				/* translators: %s: a version number. */
+				return sprintf( __( '%s, outside the plugins folder', 'shelterkit' ), $version );
+			}
+
+			if ( $debug ) {
+				return sprintf( '%s, from %s', $version, $folder );
+			}
+			/* translators: 1: a version number; 2: a plugin's folder name. */
+			return sprintf( __( '%1$s, from %2$s', 'shelterkit' ), $version, $folder );
+		}
+
 		// ─── Blocks ─────────────────────────────────────────────────────────
 
 		/**
 		 * Hook the Shelter Details screen, the bindings source, the editor
-		 * script, the patterns and the accent in.
+		 * script, the patterns, the accent and Site Health in.
 		 *
 		 * Runs when this file is loaded. The registry loads only the winning
 		 * copy, so whichever plugin carries the newest profile registers them,
@@ -568,6 +804,10 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 			// requested menu; earlier versions refuse access to it.
 			add_action( 'wp_admin_page_not_found', array( self::class, 'redirect_moved_page' ) );
 			add_action( 'admin_page_access_denied', array( self::class, 'redirect_moved_page' ) );
+			// Site Health. The test goes in early, so an older Pets' test with
+			// the same ID replaces it while that Pets is installed.
+			add_filter( 'site_status_tests', array( self::class, 'add_site_health_tests' ), 5 );
+			add_filter( 'debug_information', array( self::class, 'add_site_health_info' ) );
 		}
 
 		/**

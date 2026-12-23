@@ -22,7 +22,7 @@ Before this repository existed, the copies were maintained by hand, and they dri
 
 | File | What it is |
 |---|---|
-| `src/class-shelterkit-profile.php` | `ShelterKit_Profile`: the fields, reading and saving, the Shelter Details screen, and the blocks side: the bindings source, the patterns and the accent. |
+| `src/class-shelterkit-profile.php` | `ShelterKit_Profile`: the fields, reading and saving, the Shelter Details screen, the blocks side (the bindings source, the patterns and the accent), and Site Health. |
 | `src/class-shelterkit-profile-versions.php` | `ShelterKit_Profile_Versions`: the registry that picks which copy loads. |
 | `src/shelterkit-profile-bindings.js` | The editor's half of the bindings source. Plain JavaScript, no build step. |
 | `bin/sync-shelter-profile.sh` | The script each plugin carries, unchanged, to make and check its copy. |
@@ -150,6 +150,15 @@ All three are six-digit hex colors, worked out in PHP. `ShelterKit_Profile::acce
 A plugin that sets its own accent on a block must set that block's text and hover colors too. Otherwise the block inherits `--shelterkit-on-accent`, which was chosen for the shared accent, not for the block's.
 
 **`ShelterKit_Profile::block_color( $slug, $custom )`** turns a block's color attributes, as `withColors()` stores them, into a CSS value. A palette slug becomes `var(--wp--preset--color--slug)`, and a custom color must be a 3-, 4-, 6- or 8-digit hex color; anything else gives ''. It replaces the copies Pets and Donations each carried.
+
+## Site Health
+
+Since 1.7.0, whichever copy loads adds two things to **Tools → Site Health**. A plugin adds nothing.
+
+- **A test, "Shelter contact details",** with the ID `shelterkit_profile_contact_details` (`ShelterKit_Profile::SITE_HEALTH_TEST`). It is "good" when an address, phone or email is filled in, and "recommended" otherwise, with a link to Shelter Details. The name alone doesn't count, because it falls back to the site title. Its wording names no plugin, so it holds for any mix of them.
+- **A section in the Info tab, "ShelterKit Shelter Details"** (key `shelterkit-profile`, `ShelterKit_Profile::SITE_HEALTH_SECTION`), for support questions: the version that loaded and the plugin folder it came from, every copy registered, whether each field is filled in, whether a Brand color is set, and the accent's colors. It never lists what a field holds, because people paste "Copy site info to clipboard" into public forums. A folder's name is shown, never its path.
+
+ShelterKit Pets 3.2.0 to 3.4.0 add a test with the same ID themselves, on a site with pets. Site Health keys tests by ID and the profile adds its own at priority 5, so while one of those is installed the site shows one row, with Pets' wording. Never rename the ID. A plugin that syncs 1.7.0 or later should remove its own copy of the test, and any row in its own Info section that repeats the profile's.
 
 ## Rules
 
