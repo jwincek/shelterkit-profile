@@ -12,6 +12,7 @@
 /.gitattributes
 /.distignore
 /.wordpress-org
+/assets-src
 /.phpunit.result.cache
 /bin
 /build

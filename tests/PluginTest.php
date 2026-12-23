@@ -156,7 +156,7 @@ final class PluginTest extends WP_UnitTestCase {
 		$this->assertNotEmpty( $short[1] ?? '' );
 		$this->assertLessThanOrEqual( 150, strlen( $short[1] ), 'the directory cuts the short description at 150 characters' );
 
-		foreach ( array( 'Description', 'Installation', 'Frequently Asked Questions', 'Changelog' ) as $section ) {
+		foreach ( array( 'Description', 'Installation', 'Frequently Asked Questions', 'Screenshots', 'Changelog' ) as $section ) {
 			$this->assertStringContainsString( "\n== {$section} ==\n", $readme );
 		}
 	}

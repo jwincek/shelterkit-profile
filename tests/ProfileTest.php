@@ -280,6 +280,15 @@ final class ProfileTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'wpColorPicker', $after );
 	}
 
+	public function test_the_screen_introduction_names_no_one_plugins_feature(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+
+		$screen = $this->render_screen();
+
+		$this->assertStringContainsString( 'Entered once and used everywhere the shelter identifies itself', $screen );
+		$this->assertStringNotContainsString( 'kennel', strtolower( $screen ), 'ShelterKit Shelter Details runs without ShelterKit Pets, so the screen speaks of no Pets feature' );
+	}
+
 	private function render_screen(): string {
 		ob_start();
 		try {
