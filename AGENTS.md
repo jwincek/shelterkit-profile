@@ -29,7 +29,7 @@ A fix comes with the test that would have caught it, and that test fails once th
 
 ## Planned changes
 
-Several changes are already designed in open issues: Locations (#4 and #5), a plugins tab and setup checklist (#8 and #11), a shared Accent panel in the editor (#12), and a text version of the accent (#21). Read the issue that covers a change before starting it, and keep its decisions or say in the issue why not.
+Several changes are already designed in open issues: Locations (#4 and #5), a plugins tab and setup checklist (#8 and #11), and a shared Accent panel in the editor (#12). Read the issue that covers a change before starting it, and keep its decisions or say in the issue why not.
 
 ## Pull requests and releases
 

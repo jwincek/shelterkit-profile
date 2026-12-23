@@ -102,6 +102,17 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 		private const TEXT_CONTRAST = 4.5;
 
 		/**
+		 * The most of the accent that its text color keeps, as a share in
+		 * color-mix(): the rest is the text color around it. Below 1, so that in
+		 * a section with its own colors the mix moves toward that section's
+		 * text even where the accent alone reads on the page. 70% is what
+		 * ShelterKit Donations mixed before the profile worked it out.
+		 *
+		 * @since 1.7.0
+		 */
+		private const ACCENT_TEXT_SHARE = 0.70;
+
+		/**
 		 * The blocks a link field fills in: the attribute is their url.
 		 *
 		 * @since 1.5.0
@@ -864,6 +875,31 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 				'debug' => $debug,
 			);
 
+			if ( $accent ) {
+				$text = self::accent_values();
+				if ( ! isset( $text['accent_text'] ) ) {
+					$value = __( 'Not worked out, because the page\'s colors aren\'t known, so each plugin uses its own', 'shelterkit' );
+					$debug = 'none';
+				} elseif ( null === $text['accent_text_share'] ) {
+					/* translators: %s: a hex color. */
+					$value = sprintf( __( '%s, a fixed color', 'shelterkit' ), $text['accent_text'] );
+					$debug = 'fixed ' . $text['accent_text'];
+				} elseif ( 0 === $text['accent_text_share'] ) {
+					/* translators: %s: a hex color. */
+					$value = sprintf( __( '%s on the page: the text color around it', 'shelterkit' ), $text['accent_text'] );
+					$debug = 'text color, ' . $text['accent_text'] . ' on the page';
+				} else {
+					/* translators: 1: a hex color; 2: a percentage. */
+					$value = sprintf( __( '%1$s on the page: %2$d%% of the accent, mixed with the text color around it', 'shelterkit' ), $text['accent_text'], $text['accent_text_share'] );
+					$debug = sprintf( 'mix %d%%, %s on the page', $text['accent_text_share'], $text['accent_text'] );
+				}
+				$fields['accent_text'] = array(
+					'label' => __( 'Accent as text', 'shelterkit' ),
+					'value' => $value,
+					'debug' => $debug,
+				);
+			}
+
 			if ( class_exists( 'ShelterKit_Profile_Schema' ) ) {
 				$fields['structured_data'] = ShelterKit_Profile_Schema::site_health_row();
 			}
@@ -1585,19 +1621,48 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 		 * the accent moved 15% toward the text, or 15% away from it when that
 		 * would take the text below 4.5:1, so the text reads on both.
 		 *
+		 * Since 1.7.0 there is also the accent as text on the page: see
+		 * text_for_accent(). It is left out when the page's colors are not known.
+		 *
 		 * @since 1.6.0
+		 * @since 1.7.0 Adds `accent_text`.
 		 *
 		 * @return array<string, string> `accent`, `on_accent` and `accent_hover`
 		 *                               as lowercase six-digit hex colors, and
-		 *                               `source`, 'brand' or 'theme'. Empty when
-		 *                               there is neither.
+		 *                               `source`, 'brand' or 'theme'. Then
+		 *                               `accent_text`, the accent's text color
+		 *                               on the page, when it is known. Empty
+		 *                               when there is no accent.
 		 */
 		public static function accent_colors(): array {
-			$brand = self::parse_hex( self::brand_color() );
-			if ( null !== $brand ) {
-				return self::accent_set( $brand, null, 'brand' );
+			$values = self::accent_values();
+			unset( $values['accent_text_css'], $values['accent_text_share'] );
+			return $values;
+		}
+
+		/**
+		 * What accent_colors() returns, with the accent text's CSS value and
+		 * its share of the accent, null for a fixed color.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @return array<string, mixed>
+		 */
+		private static function accent_values(): array {
+			$brand  = self::parse_hex( self::brand_color() );
+			$values = null !== $brand ? self::accent_set( $brand, null, 'brand' ) : self::theme_accent();
+			if ( ! $values ) {
+				return array();
 			}
-			return self::theme_accent();
+
+			$accent = self::parse_hex( $values['accent'] );
+			$text   = null === $accent ? null : self::text_for_accent( $accent, 'var(--shelterkit-accent)' );
+			if ( null !== $text ) {
+				$values['accent_text']       = self::hex( $text['color'] );
+				$values['accent_text_css']   = $text['css'];
+				$values['accent_text_share'] = $text['share'];
+			}
+			return $values;
 		}
 
 		/**
@@ -1626,21 +1691,73 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 		}
 
 		/**
+		 * The text color for a block's own accent: a version of it that reads
+		 * on the page.
+		 *
+		 * For a block with an Accent of its own, so its text follows that
+		 * accent, not the shared one. Takes what block_color() returns, and
+		 * gives the same kind of value as --shelterkit-accent-text: a share of
+		 * the accent mixed with currentcolor, currentcolor alone when the accent
+		 * is the page's text color, or a fixed color (see text_for_accent()).
+		 * A palette color is looked up in the global
+		 * settings to work out the share, and stays its custom property in the
+		 * value. A translucent accent is flattened onto the page first.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @param mixed $accent A hex color, or var(--wp--preset--color--slug).
+		 * @return string A CSS color for the `color` property, or '' when the
+		 *                accent or the page's colors are not known.
+		 */
+		public static function accent_text( $accent ): string {
+			if ( ! is_string( $accent ) ) {
+				return '';
+			}
+			$accent = trim( $accent );
+
+			$color = null;
+			if ( 1 === preg_match( '/^var\(--wp--preset--color--([a-z0-9-]+)\)$/', $accent, $match ) ) {
+				$color = self::palette_color( $match[1] );
+			} elseif ( 1 === preg_match( '/^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i', $accent ) ) {
+				$color = self::parse_hex( $accent );
+			}
+			if ( null === $color || 0.0 === $color[3] ) {
+				return '';
+			}
+
+			if ( $color[3] < 1.0 ) {
+				$page = self::page_colors();
+				if ( null === $page ) {
+					return '';
+				}
+				$color  = self::mix( $page['background'], $color, $color[3] );
+				$accent = self::hex( $color );
+			}
+
+			$text = self::text_for_accent( $color, $accent );
+			return null === $text ? '' : $text['css'];
+		}
+
+		/**
 		 * Print the accent's custom properties, when there is an accent.
 		 *
 		 * @since 1.6.0
+		 * @since 1.7.0 Prints --shelterkit-accent-text too, when it is known.
 		 */
 		public static function enqueue_accent_style(): void {
-			$colors = self::accent_colors();
+			$colors = self::accent_values();
 			if ( ! $colors ) {
 				return;
 			}
+
+			$css = '--shelterkit-accent:' . $colors['accent'] . ';--shelterkit-on-accent:' . $colors['on_accent'] . ';--shelterkit-accent-hover:' . $colors['accent_hover'] . ';';
+			if ( isset( $colors['accent_text_css'] ) ) {
+				$css .= '--shelterkit-accent-text:' . $colors['accent_text_css'] . ';';
+			}
+
 			wp_register_style( self::ACCENT_STYLE, false, array(), self::VERSION );
 			wp_enqueue_style( self::ACCENT_STYLE );
-			wp_add_inline_style(
-				self::ACCENT_STYLE,
-				':root{--shelterkit-accent:' . $colors['accent'] . ';--shelterkit-on-accent:' . $colors['on_accent'] . ';--shelterkit-accent-hover:' . $colors['accent_hover'] . ';}'
-			);
+			wp_add_inline_style( self::ACCENT_STYLE, ':root{' . $css . '}' );
 		}
 
 		/**
@@ -1681,6 +1798,195 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 			}
 
 			return self::accent_set( $background, $text, 'theme' );
+		}
+
+		/**
+		 * The page's background and text, opaque, or null when they are not
+		 * known.
+		 *
+		 * A theme with a theme.json gives both in its global styles, Site Editor
+		 * changes included; text with transparency is flattened onto the
+		 * background, and a translucent background is not known. A classic
+		 * theme has no text color the profile can read: its background is the
+		 * Customizer's background color, when it has one and no background
+		 * image, and its text is taken to be black or white, whichever is
+		 * farther from it. Twenty Twenty-One picks its own text for a custom
+		 * background the same way.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @return array{background: array<int, float|int>, text: array<int, float|int>, theme_text: bool}|null
+		 */
+		private static function page_colors(): ?array {
+			if ( wp_theme_has_theme_json() ) {
+				$resolve    = array( 'transforms' => array( 'resolve-variables' ) );
+				$background = self::parse_hex( wp_get_global_styles( array( 'color', 'background' ), $resolve ) );
+				$text       = self::parse_hex( wp_get_global_styles( array( 'color', 'text' ), $resolve ) );
+				if ( null === $background || $background[3] < 1.0 || null === $text || 0.0 === $text[3] ) {
+					return null;
+				}
+				return array(
+					'background' => $background,
+					'text'       => self::mix( $background, $text, $text[3] ),
+					'theme_text' => true,
+				);
+			}
+
+			if ( '' !== (string) get_background_image() ) {
+				return null;
+			}
+			$background = self::parse_hex( '#' . ltrim( (string) get_background_color(), '#' ) );
+			if ( null === $background || $background[3] < 1.0 ) {
+				return null;
+			}
+			return array(
+				'background' => $background,
+				'text'       => self::farthest( $background ),
+				'theme_text' => false,
+			);
+		}
+
+		/**
+		 * A palette color by its slug, from the global settings, or null when
+		 * there is none or it is not a hex color. A color the shelter added in
+		 * the Site Editor wins over the theme's, and the theme's over
+		 * WordPress's, as their custom properties do.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @param string $slug Palette slug.
+		 * @return array<int, float|int>|null
+		 */
+		private static function palette_color( string $slug ): ?array {
+			$palettes = wp_get_global_settings( array( 'color', 'palette' ) );
+			if ( ! is_array( $palettes ) ) {
+				return null;
+			}
+			foreach ( array( 'custom', 'theme', 'default' ) as $origin ) {
+				$entries = isset( $palettes[ $origin ] ) && is_array( $palettes[ $origin ] ) ? $palettes[ $origin ] : array();
+				foreach ( $entries as $entry ) {
+					if ( is_array( $entry ) && isset( $entry['slug'] ) && $slug === $entry['slug'] ) {
+						return self::parse_hex( $entry['color'] ?? null );
+					}
+				}
+			}
+			return null;
+		}
+
+		/**
+		 * The accent as text: a version of it that reaches 4.5:1 where the
+		 * plugins use it, on the page, on their 4% panel of the text color, and
+		 * on the 10% accent tint behind a selected option.
+		 *
+		 * With the theme's text color known, the value is a share of the accent
+		 * mixed with currentcolor. On the page, currentcolor is the page's text,
+		 * so it gives exactly the color measured here. Inside a section with its
+		 * own colors, it moves toward that section's text, as the plugins' own
+		 * CSS did. The share is the most that passes, up to ACCENT_TEXT_SHARE.
+		 * When the accent is the page's text color, as with a theme's own
+		 * button colors on Twenty Twenty-Four and Twenty Twenty-Five, there is
+		 * no hue to keep, and the value is plain currentcolor: it gives the same
+		 * color on the page, and the text color of any section, which reads
+		 * wherever the theme's own text does. So does a share of 0.
+		 *
+		 * When even the page's text can't carry it, and on a classic theme,
+		 * whose text the profile can't read, the value is a fixed color: the
+		 * accent moved toward black or white, whichever is farther from the
+		 * page, no further than it has to.
+		 *
+		 * Both the exact mix, as a browser works it out, and the whole-channel
+		 * color printed as hex must pass.
+		 *
+		 * The value is for the `color` property. Registering the custom property
+		 * with @property would work currentcolor out once, on :root.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @param array<int, float|int> $accent     Opaque accent.
+		 * @param string                $accent_css The accent as CSS, for the mix.
+		 * @return array{css: string, color: array<int, float|int>, share: int|null}|null
+		 *         The value to print, the color it gives on the page, and the
+		 *         accent's share in percent, null for a fixed color. Null when the
+		 *         page's colors are not known, or nothing reaches 4.5:1.
+		 */
+		private static function text_for_accent( array $accent, string $accent_css ): ?array {
+			$page = self::page_colors();
+			if ( null === $page ) {
+				return null;
+			}
+
+			$background = $page['background'];
+			$grounds    = array( $background, self::mix( $background, $page['text'], 0.04 ), self::mix( $background, $accent, 0.10 ) );
+
+			if ( $page['theme_text'] ) {
+				$start = self::hex( $accent ) === self::hex( $page['text'] ) ? 0 : (int) round( self::ACCENT_TEXT_SHARE * 100 );
+				for ( $percent = $start; $percent >= 0; $percent-- ) {
+					if ( self::reads_on( $accent, $page['text'], $percent, $grounds ) ) {
+						return array(
+							'css'   => 0 === $percent ? 'currentcolor' : 'color-mix(in srgb, ' . $accent_css . ' ' . $percent . '%, currentcolor)',
+							'color' => self::mix( $page['text'], $accent, $percent / 100 ),
+							'share' => $percent,
+						);
+					}
+				}
+			}
+
+			$away = self::farthest( $background );
+			for ( $percent = 100; $percent >= 0; $percent-- ) {
+				if ( self::reads_on( $accent, $away, $percent, $grounds ) ) {
+					$color = self::mix( $away, $accent, $percent / 100 );
+					return array(
+						'css'   => self::hex( $color ),
+						'color' => $color,
+						'share' => null,
+					);
+				}
+			}
+			return null;
+		}
+
+		/**
+		 * Whether the accent, at this share mixed with another color, reaches
+		 * 4.5:1 on every ground: exactly, as color-mix() works it out, and
+		 * rounded to whole channels, as hex prints it.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @param array<int, float|int>         $accent  Opaque accent.
+		 * @param array<int, float|int>         $other   The color it is mixed with.
+		 * @param int                           $percent The accent's share, 0–100.
+		 * @param array<int, array<int, mixed>> $grounds The backgrounds it sits on.
+		 */
+		private static function reads_on( array $accent, array $other, int $percent, array $grounds ): bool {
+			$share = $percent / 100;
+			$exact = array();
+			for ( $i = 0; $i < 3; $i++ ) {
+				$exact[] = $other[ $i ] * ( 1 - $share ) + $accent[ $i ] * $share;
+			}
+			$exact[] = 1.0;
+
+			foreach ( array( $exact, self::mix( $other, $accent, $share ) ) as $color ) {
+				foreach ( $grounds as $ground ) {
+					if ( self::contrast( $color, $ground ) < self::TEXT_CONTRAST ) {
+						return false;
+					}
+				}
+			}
+			return true;
+		}
+
+		/**
+		 * Black or white, whichever has the higher contrast with a color.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @param array<int, float|int> $color Opaque color.
+		 * @return array<int, float|int>
+		 */
+		private static function farthest( array $color ): array {
+			$white = array( 255, 255, 255, 1.0 );
+			$black = array( 0, 0, 0, 1.0 );
+			return self::contrast( $black, $color ) >= self::contrast( $white, $color ) ? $black : $white;
 		}
 
 		/**

@@ -140,21 +140,29 @@ Each pattern is built from the shelter's details as they are now. Its saved text
 
 ## The accent
 
-Since 1.6.0, whichever copy loads prints one accent for every ShelterKit block, on the front end and in the editor's canvas (`enqueue_block_assets`), from the `shelterkit-accent` style handle (`ShelterKit_Profile::ACCENT_STYLE`):
+Since 1.6.0, whichever copy loads prints one accent for every ShelterKit block, on the front end and in the editor's canvas (`enqueue_block_assets`), from the `shelterkit-accent` style handle (`ShelterKit_Profile::ACCENT_STYLE`). Since 1.7.0 it also prints a version of the accent for text:
 
 ```css
 :root {
 	--shelterkit-accent: #7b2cbf;
 	--shelterkit-on-accent: #ffffff;
 	--shelterkit-accent-hover: #8f4cc9;
+	--shelterkit-accent-text: color-mix(in srgb, var(--shelterkit-accent) 70%, currentcolor);
 }
 ```
 
 - **The accent** is the Brand color. Without one, it is the theme's own button background (`styles.elements.button.color`), changes made in the Site Editor included. A translucent background is flattened onto the page background. A theme without a `theme.json` gives no accent, because its buttons are styled by its own CSS, and neither does a background that is transparent or not a hex color. With no accent nothing is printed, and each plugin keeps its own colors.
 - **The text on it** is the theme's button text, when the accent came from the theme and that text reaches 4.5:1 on it. Otherwise it is white when white reaches 4.5:1, and black when it doesn't. Black always does then.
 - **The hover shade** is the accent mixed 15% toward the text, or 15% away from it when that would take the text below 4.5:1. So the text reads on both, and the shade also suits a gradient's second stop.
+- **The accent as text** (since 1.7.0) reaches 4.5:1 where plugins put accent-colored text: on the page, on a 4% panel of the text color, and on the 10% accent tint behind a selected option.
+  - **With a `theme.json`,** it is a share of the accent mixed with `currentcolor`: the most that reads, up to 70%. On the page, `currentcolor` is the page's text, so the value gives exactly the color worked out in PHP. Inside a section with colors of its own, it moves toward that section's text, which keeps it readable in more sections than any fixed color would.
+  - **When the accent is the page's text color,** as it is with the button colors of Twenty Twenty-Four and Twenty Twenty-Five, there is no hue to keep, so it is plain `currentcolor`: the text color of whatever section it's in.
+  - **When even the page's text can't carry it,** it is a fixed color instead: the accent moved toward black or white, whichever is farther from the page, only as far as it has to.
+  - **On a classic theme,** whose text color the profile can't read, it is the same kind of fixed color, worked out from the Customizer's background color (`get_background_color()`).
+  - **It is left out** when the page's colors aren't known: a page background that isn't an opaque hex color, a classic theme with a background image, or one without a background color.
+  - **One case no accent can fix:** text in a section whose background is the accent itself, or close to it, such as a section colored with the Brand color. Use the plain text color there.
 
-All three are six-digit hex colors, worked out in PHP. `ShelterKit_Profile::accent_colors()` returns them as `accent`, `on_accent` and `accent_hover`, with `source` (`brand` or `theme`), or an empty array when there is no accent. `ShelterKit_Profile::brand_color()` returns the Brand color alone, checked again with `sanitize_color()`, or ''.
+The first three are six-digit hex colors, worked out in PHP. `ShelterKit_Profile::accent_colors()` returns them as `accent`, `on_accent` and `accent_hover`, with `source` (`brand` or `theme`), and `accent_text`, the accent's text color on the page as a hex color, when it is known. It returns an empty array when there is no accent. `ShelterKit_Profile::brand_color()` returns the Brand color alone, checked again with `sanitize_color()`, or ''.
 
 **In a plugin's stylesheet,** the shared accent sits between a block's own Accent and the plugin's defaults:
 
@@ -166,9 +174,23 @@ All three are six-digit hex colors, worked out in PHP. `ShelterKit_Profile::acce
 .my-block__button:hover {
 	background: var(--my-accent-hover, var(--shelterkit-accent-hover, #135e96));
 }
+.my-block__amount {
+	color: var(--my-accent-text, var(--shelterkit-accent-text, color-mix(in srgb, var(--my-accent, #2271b1) 70%, currentcolor)));
+}
 ```
 
-A plugin that sets its own accent on a block must set that block's text and hover colors too. Otherwise the block inherits `--shelterkit-on-accent`, which was chosen for the shared accent, not for the block's.
+A plugin that sets its own accent on a block must set that block's text, hover and accent-text colors too. Otherwise the block inherits `--shelterkit-on-accent` and `--shelterkit-accent-text`, which were chosen for the shared accent, not for the block's. Use `--shelterkit-accent-text` only for the `color` of text: never register it with `@property`, which would work `currentcolor` out once, on `:root`.
+
+**`ShelterKit_Profile::accent_text( $accent )`** gives a block's own accent its text color, the same kind of value as `--shelterkit-accent-text`. It takes what `block_color()` returns: a hex color, or `var(--wp--preset--color--slug)`, which is looked up in the palette to work out the share and stays a custom property in the value. A translucent accent is flattened onto the page first. It returns '' when the accent or the page's colors aren't known. The block then needs a text color of its own, because the shared one was chosen for the shared accent:
+
+```php
+$accent = ShelterKit_Profile::block_color( $attributes['accentColor'] ?? '', $attributes['customAccentColor'] ?? '' );
+if ( '' !== $accent ) {
+	$text  = ShelterKit_Profile::accent_text( $accent );
+	$style = '--my-accent:' . $accent . ';--my-accent-text:'
+		. ( '' !== $text ? $text : 'color-mix(in srgb, ' . $accent . ' 70%, currentcolor)' ) . ';';
+}
+```
 
 **`ShelterKit_Profile::block_color( $slug, $custom )`** turns a block's color attributes, as `withColors()` stores them, into a CSS value. A palette slug becomes `var(--wp--preset--color--slug)`, and a custom color must be a 3-, 4-, 6- or 8-digit hex color; anything else gives ''. It replaces the copies Pets and Donations each carried.
 
@@ -177,7 +199,7 @@ A plugin that sets its own accent on a block must set that block's text and hove
 Since 1.7.0, whichever copy loads adds two things to **Tools → Site Health**. A plugin adds nothing.
 
 - **A test, "Shelter contact details",** with the ID `shelterkit_profile_contact_details` (`ShelterKit_Profile::SITE_HEALTH_TEST`). It is "good" when an address, phone or email is filled in, and "recommended" otherwise, with a link to Shelter Details. The name alone doesn't count, because it falls back to the site title. Its wording names no plugin, so it holds for any mix of them.
-- **A section in the Info tab, "ShelterKit Shelter Details"** (key `shelterkit-profile`, `ShelterKit_Profile::SITE_HEALTH_SECTION`), for support questions: the version that loaded and the plugin folder it came from, every copy registered, whether each field is filled in, which social profiles are (by service), whether a Brand color is set, and the accent's colors. It never lists what a field holds, because people paste "Copy site info to clipboard" into public forums. A folder's name is shown, never its path.
+- **A section in the Info tab, "ShelterKit Shelter Details"** (key `shelterkit-profile`, `ShelterKit_Profile::SITE_HEALTH_SECTION`), for support questions: the version that loaded and the plugin folder it came from, every copy registered, whether each field is filled in, which social profiles are (by service), whether a Brand color is set, and the accent's colors, including the accent as text and whether it's a share, the text color or a fixed color. It never lists what a field holds, because people paste "Copy site info to clipboard" into public forums. A folder's name is shown, never its path.
 
 ShelterKit Pets 3.2.0 to 3.4.0 add a test with the same ID themselves, on a site with pets. Site Health keys tests by ID and the profile adds its own at priority 5, so while one of those is installed the site shows one row, with Pets' wording. Never rename the ID. A plugin that syncs 1.7.0 or later should remove its own copy of the test, and any row in its own Info section that repeats the profile's.
 
@@ -216,7 +238,7 @@ These keep copies of different versions safe on the same site.
 8. **Binding keys and pattern names are stored in post content.** A bound block saves `{"source":"shelterkit/profile","args":{"key":"phone"}}`, so never rename or remove a key, the `location` argument, the `main` location, the source or a pattern name.
 9. **Everything in `src/` ships to every site of every plugin.** `SourceContractTest` lists the files, so adding one is a decision.
 10. **The screen stays at `options-general.php?page=shelterkit-profile`.** Plugins link to it and people bookmark it, so neither the slug nor the menu moves again.
-11. **The accent's custom properties are read by plugins' stylesheets.** Never rename or remove `--shelterkit-accent`, `--shelterkit-on-accent` or `--shelterkit-accent-hover`.
+11. **The accent's custom properties are read by plugins' stylesheets.** Never rename or remove `--shelterkit-accent`, `--shelterkit-on-accent`, `--shelterkit-accent-hover` or `--shelterkit-accent-text`.
 
 ## Releasing
 
