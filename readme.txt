@@ -78,4 +78,11 @@ No. It is off until you check **Describe this site as an animal shelter in its s
 
 == Changelog ==
 
+= 1.7.0 =
+* A Site Health test, "Shelter contact details", and a Shelter Details section in Site Health's Info tab.
+* The address and phone on one line, for any block.
+* AnimalShelter structured data for search engines, switched on under Settings → Shelter Details.
+* Social media profiles, shown by core's Social Icons block, and a social links pattern.
+* A version of the accent color that stays readable as text.
+
 The full history is in [CHANGELOG.md](https://github.com/jwincek/shelterkit-profile/blob/main/CHANGELOG.md).
