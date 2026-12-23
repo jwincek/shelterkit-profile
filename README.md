@@ -78,9 +78,19 @@ Since 1.5.0 the screen is always at **Settings → Shelter Details**, registered
 - **Link to it** with `menu_page_url( ShelterKit_Profile::PAGE, false )`, which returns '' for a user who can't open it.
 - **Its screen ID is `settings_page_shelterkit-profile`,** for help tabs or scripts keyed on the screen.
 - **Add fields to its form** with the `shelterkit_profile_settings` action, and save them on `shelterkit_profile_saved`, as before.
+- **A "Social media" section,** since 1.7.0, below the shelter's details. See [Social profiles](#social-profiles).
 - **Plugins written for 1.4.0** gate a call to `add_settings_page( $their_menu )` on `ShelterKit_Profile_Versions::winner()`. Under 1.5.0 that call is harmless: it ignores the menu and never lists the screen twice. Remove it when syncing 1.5.0.
 
 Before 1.5.0 the plugin carrying the newest copy put the screen in its own menu, so it moved between Pets and Donations whenever the other one synced a newer copy. A request to the old Pets address, `edit.php?post_type=vcps_pet&page=shelterkit-profile`, now redirects to Settings. The screen is fixed only once every installed ShelterKit plugin carries 1.5.0 or later: while an older copy is the one that loads, it still uses its host's menu.
+
+## Social profiles
+
+Since 1.7.0, Shelter Details keeps the shelter's profile on nine services: Facebook, Instagram, TikTok, YouTube, X, Bluesky, Threads, LinkedIn and Mastodon. Each is a field of `shelterkit_organization`, `social_facebook` and so on, filled in under "Social media" on the screen.
+
+- **Only an `https://` address is kept.** An `http://` one is saved as `https://`, since every one of these services serves its profiles over https. Anything else, such as a handle, an address without a scheme, a script or a host without a dot, is saved as blank. The address is checked again whenever it's read, so a value written straight to the option is held to the same rule.
+- **`ShelterKit_Profile::social_profiles()`** returns the filled ones, service => address, in the order above. **`ShelterKit_Profile::social_services()`** returns every service with its translated name.
+- **The services are core's Social Icon names,** so each has its icon. A service that isn't kept, such as GitHub, can still be added to a Social Icons block by hand, with its own link.
+- **No "other profiles" list yet.** A profile on another service can't be entered here.
 
 ## In blocks
 
@@ -97,6 +107,7 @@ Since 1.5.0, whichever copy loads registers the following when its file loads. A
 | `phone`, `email`, `url`, `tax_id` | The field as entered |
 | `tax_id_line` | `Tax ID: 12-3456789`, translatable |
 | `copyright` | `© 2026 Shelter name`, with the current year |
+| `social` | Only for a Social Icon's link: the profile for the icon's own service. Since 1.7.0 |
 
 Bound to a link (a Button's or a Navigation link's URL), four fields become links:
 - `phone` calls the number, using the digits before any extension;
@@ -106,16 +117,22 @@ Bound to a link (a Button's or a Navigation link's URL), four fields become link
 
 Other fields leave a link alone, and so does an Image block.
 
+**A Social Icon's link can be bound** to `social`, since 1.7.0. Core doesn't let a Social Icon be bound, so the profile adds its `url` through the `block_bindings_supported_attributes_core/social-link` filter, keeping anything other code adds there.
+- An icon for one of the nine services links to that profile, and isn't printed while the profile is blank, as core leaves out an icon with no link.
+- An icon for another service keeps its own link.
+- In the editor's Attributes panel, a Social Icon is offered `social` and nothing else, and every other block is offered everything else. The panel tells them apart by the context Social Icons passes its icons, since it isn't told which block it's for. So `social` is offered on any Social Icon, though it only fills the nine.
+
 **A plugin with an older source of its own** can hand its bindings to the profile's callback, `ShelterKit_Profile::binding_value( $source_args, $block_instance, $attribute_name )`, as ShelterKit Pets plans to for its `petsync/shelter` (#14). Its signature never changes. A block bound to such a source isn't left out when its field is blank, because only `shelterkit/profile` bindings are checked for that.
 
 **A binding may name a location:** `{"key":"phone","location":"main"}`. This version knows only the main location, whose details are the fields above, and a binding without a location means it too. A block bound to any other location keeps its saved text, in the editor and on the page, so where an older copy is the one loaded it never shows the main location's details as its own. Other locations are planned (#4).
 
 **A block bound to a blank field is not printed,** so a missing phone leaves no empty paragraph and no Call us button that goes nowhere. If no ShelterKit plugin is active, WordPress shows each block's saved text instead.
 
-**Three patterns** appear in the editor's "Shelter" category:
+**Four patterns** appear in the editor's "Shelter" category:
 - **Shelter contact details:** name, address, phone, email and a Get directions button.
 - **Shelter contact buttons:** Call us, Email us and Get directions.
 - **Shelter copyright and tax ID:** one line of small text.
+- **Shelter social links,** since 1.7.0: Social Icons with a bound icon for every service, so only the filled profiles show, and one filled in later appears without the page being edited. In the editor, the blank ones are dimmed, as core shows an icon with no link.
 
 Each pattern is built from the shelter's details as they are now. Its saved text is therefore correct even where the source is missing.
 
@@ -160,13 +177,13 @@ A plugin that sets its own accent on a block must set that block's text and hove
 Since 1.7.0, whichever copy loads adds two things to **Tools → Site Health**. A plugin adds nothing.
 
 - **A test, "Shelter contact details",** with the ID `shelterkit_profile_contact_details` (`ShelterKit_Profile::SITE_HEALTH_TEST`). It is "good" when an address, phone or email is filled in, and "recommended" otherwise, with a link to Shelter Details. The name alone doesn't count, because it falls back to the site title. Its wording names no plugin, so it holds for any mix of them.
-- **A section in the Info tab, "ShelterKit Shelter Details"** (key `shelterkit-profile`, `ShelterKit_Profile::SITE_HEALTH_SECTION`), for support questions: the version that loaded and the plugin folder it came from, every copy registered, whether each field is filled in, whether a Brand color is set, and the accent's colors. It never lists what a field holds, because people paste "Copy site info to clipboard" into public forums. A folder's name is shown, never its path.
+- **A section in the Info tab, "ShelterKit Shelter Details"** (key `shelterkit-profile`, `ShelterKit_Profile::SITE_HEALTH_SECTION`), for support questions: the version that loaded and the plugin folder it came from, every copy registered, whether each field is filled in, which social profiles are (by service), whether a Brand color is set, and the accent's colors. It never lists what a field holds, because people paste "Copy site info to clipboard" into public forums. A folder's name is shown, never its path.
 
 ShelterKit Pets 3.2.0 to 3.4.0 add a test with the same ID themselves, on a site with pets. Site Health keys tests by ID and the profile adds its own at priority 5, so while one of those is installed the site shows one row, with Pets' wording. Never rename the ID. A plugin that syncs 1.7.0 or later should remove its own copy of the test, and any row in its own Info section that repeats the profile's.
 
 ## Structured data
 
-Since 1.7.0, a **Search engines** checkbox on Shelter Details describes the site to search engines as a schema.org [AnimalShelter](https://schema.org/AnimalShelter), from the shelter's details: its name, website (or the home page), phone, email, Tax ID and address, leaving out whatever is blank. Whichever copy loads does this; a plugin adds nothing.
+Since 1.7.0, a **Search engines** checkbox on Shelter Details describes the site to search engines as a schema.org [AnimalShelter](https://schema.org/AnimalShelter), from the shelter's details: its name, website (or the home page), phone, email, Tax ID and address, leaving out whatever is blank. Since 1.7.0 its social profiles are listed too, as `sameAs`, though they alone aren't enough to print anything. Whichever copy loads does this; a plugin adds nothing.
 
 - **Off by default,** because it changes what search engines are told about a site.
 - **Nothing is printed until an address, phone or email is filled in.** The name alone doesn't count, since it falls back to the site title. A half-filled description, a local business with no way to reach it, is worse than none.

@@ -322,6 +322,13 @@ if ( ! class_exists( 'ShelterKit_Profile_Schema' ) ) {
 				$node['address'] = $address;
 			}
 
+			// The shelter's own profiles elsewhere, which schema.org calls
+			// sameAs.
+			$same_as = array_values( ShelterKit_Profile::social_profiles() );
+			if ( $same_as ) {
+				$node['sameAs'] = $same_as;
+			}
+
 			return array_filter(
 				$node,
 				static fn( $v ): bool => is_array( $v ) ? ! empty( $v ) : '' !== trim( (string) $v )

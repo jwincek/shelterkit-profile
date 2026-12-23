@@ -40,7 +40,9 @@
  * filled in, whichever plugins are active, and its Info tab says which copy
  * of the profile loaded. And, once switched on, the shelter is described to
  * search engines as an AnimalShelter: class-shelterkit-profile-schema.php
- * beside this file, which this file loads.
+ * beside this file, which this file loads. The shelter's social profiles are
+ * stored too, and a Social Icon bound to Shelter Details links to the one for
+ * its own service.
  *
  * @package ShelterKit
  * @version 1.6.0
@@ -122,6 +124,24 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 		private const LINK_PROTOCOLS = array( 'http', 'https', 'tel', 'mailto' );
 
 		/**
+		 * The social services Shelter Details keeps a profile for, by the
+		 * Social Icon block's own service slugs. Each is a field named
+		 * `social_{service}`, so, like any field, a service is only ever added
+		 * (rule 4), never renamed or removed.
+		 *
+		 * @since 1.7.0
+		 */
+		private const SOCIAL_SERVICES = array( 'facebook', 'instagram', 'tiktok', 'youtube', 'x', 'bluesky', 'threads', 'linkedin', 'mastodon' );
+
+		/**
+		 * The block a social profile is bound to, and the binding key it uses.
+		 *
+		 * @since 1.7.0
+		 */
+		private const SOCIAL_LINK_BLOCK = 'core/social-link';
+		private const SOCIAL_KEY        = 'social';
+
+		/**
 		 * Deliberately not prefixed with any one plugin's name. The profile
 		 * belongs to the shelter, not to Pets — and an option name is stored
 		 * data, so this cannot be changed later without a migration in every
@@ -193,7 +213,7 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 		 * @return array<string, callable>
 		 */
 		public static function fields(): array {
-			return array(
+			$fields = array(
 				'name'           => 'sanitize_text_field',
 				'street_address' => 'sanitize_text_field',
 				'locality'       => 'sanitize_text_field',
@@ -206,6 +226,12 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 				'tax_id'         => 'sanitize_text_field',
 				'brand_color'    => array( self::class, 'sanitize_color' ),
 			);
+
+			foreach ( self::SOCIAL_SERVICES as $service ) {
+				$fields[ 'social_' . $service ] = array( self::class, 'sanitize_social_url' );
+			}
+
+			return $fields;
 		}
 
 		/**
@@ -216,18 +242,67 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 		 */
 		public static function labels(): array {
 			return array(
-				'name'           => __( 'Shelter name', 'shelterkit' ),
-				'street_address' => __( 'Street address', 'shelterkit' ),
-				'locality'       => __( 'Town or city', 'shelterkit' ),
-				'region'         => __( 'State or county', 'shelterkit' ),
-				'postal_code'    => __( 'Postal code', 'shelterkit' ),
-				'country'        => __( 'Country', 'shelterkit' ),
-				'phone'          => __( 'Phone', 'shelterkit' ),
-				'email'          => __( 'Email', 'shelterkit' ),
-				'url'            => __( 'Website', 'shelterkit' ),
-				'tax_id'         => __( 'Tax ID (EIN)', 'shelterkit' ),
-				'brand_color'    => __( 'Brand color', 'shelterkit' ),
+				'name'             => __( 'Shelter name', 'shelterkit' ),
+				'street_address'   => __( 'Street address', 'shelterkit' ),
+				'locality'         => __( 'Town or city', 'shelterkit' ),
+				'region'           => __( 'State or county', 'shelterkit' ),
+				'postal_code'      => __( 'Postal code', 'shelterkit' ),
+				'country'          => __( 'Country', 'shelterkit' ),
+				'phone'            => __( 'Phone', 'shelterkit' ),
+				'email'            => __( 'Email', 'shelterkit' ),
+				'url'              => __( 'Website', 'shelterkit' ),
+				'tax_id'           => __( 'Tax ID (EIN)', 'shelterkit' ),
+				'brand_color'      => __( 'Brand color', 'shelterkit' ),
+				// The services' own names, as core's Social Icon block labels them.
+				'social_facebook'  => __( 'Facebook', 'shelterkit' ),
+				'social_instagram' => __( 'Instagram', 'shelterkit' ),
+				'social_tiktok'    => __( 'TikTok', 'shelterkit' ),
+				'social_youtube'   => __( 'YouTube', 'shelterkit' ),
+				'social_x'         => __( 'X', 'shelterkit' ),
+				'social_bluesky'   => __( 'Bluesky', 'shelterkit' ),
+				'social_threads'   => __( 'Threads', 'shelterkit' ),
+				'social_linkedin'  => __( 'LinkedIn', 'shelterkit' ),
+				'social_mastodon'  => __( 'Mastodon', 'shelterkit' ),
 			);
+		}
+
+		/**
+		 * The social services, service slug => label, in the screen's order.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @return array<string, string>
+		 */
+		public static function social_services(): array {
+			$labels = self::labels();
+			$out    = array();
+			foreach ( self::SOCIAL_SERVICES as $service ) {
+				$out[ $service ] = $labels[ 'social_' . $service ];
+			}
+			return $out;
+		}
+
+		/**
+		 * The shelter's social profiles, service slug => URL, for the services
+		 * filled in, in the screen's order.
+		 *
+		 * Checked again here, not only when saved, because other code can
+		 * write the option directly.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @return array<string, string>
+		 */
+		public static function social_profiles(): array {
+			$profile = self::all();
+			$out     = array();
+			foreach ( self::SOCIAL_SERVICES as $service ) {
+				$url = self::sanitize_social_url( $profile[ 'social_' . $service ] );
+				if ( '' !== $url ) {
+					$out[ $service ] = $url;
+				}
+			}
+			return $out;
 		}
 
 		/**
@@ -243,6 +318,30 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 		public static function sanitize_color( $value ): string {
 			$value = is_string( $value ) ? trim( $value ) : '';
 			return 1 === preg_match( '/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i', $value ) ? strtolower( $value ) : '';
+		}
+
+		/**
+		 * A social profile's address, as https, or '' for anything else.
+		 *
+		 * Every service listed serves its profiles over https, so an address
+		 * pasted with http is kept as https rather than dropped. Anything
+		 * that isn't a web address with a host, such as a bare handle or a
+		 * `javascript:` link, is dropped: the screen's URL inputs ask for a
+		 * full address before the form is sent.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @param mixed $value Posted or stored value.
+		 */
+		public static function sanitize_social_url( $value ): string {
+			$value = is_string( $value ) ? trim( $value ) : '';
+			if ( 1 === preg_match( '#^http://#i', $value ) ) {
+				$value = 'https://' . substr( $value, 7 );
+			}
+			if ( 1 !== preg_match( '#^https://[^/\s.]+(?:\.[^/\s.]+)+(?:[/?\#]\S*)?$#i', $value ) ) {
+				return '';
+			}
+			return esc_url_raw( $value, array( 'https' ) );
 		}
 
 		/**
@@ -499,6 +598,11 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 
 			$profile = self::all();
 			$labels  = self::labels();
+			$social  = array();
+			foreach ( self::social_services() as $service => $label ) {
+				$social[ 'social_' . $service ] = $label;
+			}
+			$labels = array_diff_key( $labels, $social );
 			?>
 			<div class="wrap">
 				<h1><?php esc_html_e( 'Shelter Details', 'shelterkit' ); ?></h1>
@@ -546,6 +650,28 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 											</p>
 										<?php endif; ?>
 									<?php endif; ?>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					</table>
+
+					<h2><?php esc_html_e( 'Social media', 'shelterkit' ); ?></h2>
+					<p class="description"><?php esc_html_e( 'The full address of each profile, starting with https://. A Social Icon bound to Shelter Details links to the profile for its service, and shows nothing while that one is blank.', 'shelterkit' ); ?></p>
+					<table class="form-table" role="presentation">
+						<?php foreach ( $social as $field => $label ) : ?>
+							<tr>
+								<th scope="row">
+									<label for="shelterkit_<?php echo esc_attr( $field ); ?>"><?php echo esc_html( $label ); ?></label>
+								</th>
+								<td>
+									<input
+										type="url"
+										id="shelterkit_<?php echo esc_attr( $field ); ?>"
+										name="shelterkit_profile[<?php echo esc_attr( $field ); ?>]"
+										value="<?php echo esc_attr( $profile[ $field ] ); ?>"
+										class="regular-text"
+										placeholder="https://"
+									>
 								</td>
 							</tr>
 						<?php endforeach; ?>
@@ -681,7 +807,7 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 			);
 
 			foreach ( self::labels() as $field => $label ) {
-				if ( 'brand_color' === $field ) {
+				if ( 'brand_color' === $field || str_starts_with( $field, 'social_' ) ) {
 					continue;
 				}
 				$filled = isset( $stored[ $field ] ) && is_scalar( $stored[ $field ] ) && '' !== (string) $stored[ $field ];
@@ -701,6 +827,14 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 					'debug' => $debug,
 				);
 			}
+
+			// Which services, never the addresses.
+			$social           = array_intersect_key( self::social_services(), self::social_profiles() );
+			$fields['social'] = array(
+				'label' => __( 'Social profiles', 'shelterkit' ),
+				'value' => $social ? implode( ', ', $social ) : __( 'None filled in', 'shelterkit' ),
+				'debug' => $social ? implode( ', ', array_keys( $social ) ) : 'none',
+			);
 
 			$brand                 = '' !== self::brand_color();
 			$fields['brand_color'] = array(
@@ -805,6 +939,7 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 			// The front end and, since WordPress 6.3, the editor's canvas.
 			add_action( 'enqueue_block_assets', array( self::class, 'enqueue_accent_style' ) );
 			add_filter( 'render_block', array( self::class, 'hide_blocks_bound_to_blank_fields' ), 10, 2 );
+			add_filter( 'block_bindings_supported_attributes_' . self::SOCIAL_LINK_BLOCK, array( self::class, 'bindable_social_link_attributes' ) );
 			add_action( 'admin_menu', array( self::class, 'register_settings_page' ) );
 			// Old addresses: 7.2 reports a page that does not exist under the
 			// requested menu; earlier versions refuse access to it.
@@ -824,7 +959,8 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 		 * The Brand color is not here: it is a color, not text.
 		 *
 		 * @since 1.5.0
-		 * @since 1.7.0 `address_phone`, the address and phone on one line.
+		 * @since 1.7.0 `address_phone`, the address and phone on one line, and
+		 *              `social`, a Social Icon's profile.
 		 *
 		 * @return array<string, string>
 		 */
@@ -846,6 +982,7 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 				'tax_id'         => $labels['tax_id'],
 				'tax_id_line'    => __( 'Tax ID, with its label', 'shelterkit' ),
 				'copyright'      => __( 'Copyright line: the year and the shelter name', 'shelterkit' ),
+				self::SOCIAL_KEY => __( 'Social profile, for the icon\'s service', 'shelterkit' ),
 			);
 		}
 
@@ -860,6 +997,12 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 		public static function binding_text( string $key ): ?string {
 			if ( ! array_key_exists( $key, self::binding_fields() ) ) {
 				return null;
+			}
+
+			// Only a Social Icon says which service it is for, so a social
+			// profile is never text: see social_link_url().
+			if ( self::SOCIAL_KEY === $key ) {
+				return '';
 			}
 
 			$profile = self::all();
@@ -968,6 +1111,46 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 		}
 
 		/**
+		 * The profile a Social Icon links to: the one for its own service.
+		 *
+		 * '' for a service Shelter Details keeps but the shelter hasn't
+		 * filled in, so WordPress prints nothing for the icon, as it does for
+		 * any Social Icon without a link. null for a service it doesn't keep,
+		 * such as GitHub, so that icon keeps its own link.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @param WP_Block $block The Social Icon.
+		 */
+		private static function social_link_url( WP_Block $block ): ?string {
+			$service = $block->attributes['service'] ?? '';
+			if ( ! is_string( $service ) || ! in_array( $service, self::SOCIAL_SERVICES, true ) ) {
+				return null;
+			}
+			return self::social_profiles()[ $service ] ?? '';
+		}
+
+		/**
+		 * Lets block bindings fill a Social Icon's link.
+		 *
+		 * WordPress doesn't list core/social-link among the blocks bindings
+		 * can fill. Its editor builds the same list from this filter, so the
+		 * Attributes panel offers the link too. Others' additions are kept.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @param mixed $attributes The block's bindable attributes.
+		 * @return string[]
+		 */
+		public static function bindable_social_link_attributes( $attributes ): array {
+			$attributes = is_array( $attributes ) ? $attributes : array();
+			if ( ! in_array( 'url', $attributes, true ) ) {
+				$attributes[] = 'url';
+			}
+			return $attributes;
+		}
+
+		/**
 		 * Whether a binding asks for the main location, the only one this
 		 * version knows.
 		 *
@@ -1013,6 +1196,9 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 			$name = $block_instance instanceof WP_Block ? $block_instance->name : '';
 
 			if ( 'url' === $attribute_name ) {
+				if ( self::SOCIAL_KEY === $key && self::SOCIAL_LINK_BLOCK === $name ) {
+					return self::social_link_url( $block_instance );
+				}
 				if ( ! in_array( $name, self::LINK_BLOCKS, true ) ) {
 					return null;
 				}
@@ -1121,12 +1307,16 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 			}
 
 			return array(
-				'source'     => self::BINDING_SOURCE,
-				'label'      => __( 'Shelter Details', 'shelterkit' ),
-				'linkBlocks' => self::LINK_BLOCKS,
-				'fields'     => $fields,
-				'text'       => (object) $text,
-				'links'      => (object) $links,
+				'source'         => self::BINDING_SOURCE,
+				'label'          => __( 'Shelter Details', 'shelterkit' ),
+				'linkBlocks'     => self::LINK_BLOCKS,
+				'fields'         => $fields,
+				'text'           => (object) $text,
+				'links'          => (object) $links,
+				'socialKey'      => self::SOCIAL_KEY,
+				'socialBlock'    => self::SOCIAL_LINK_BLOCK,
+				'socialServices' => self::SOCIAL_SERVICES,
+				'social'         => (object) self::social_profiles(),
 			);
 		}
 
@@ -1152,8 +1342,8 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 		}
 
 		/**
-		 * The patterns: contact details, contact buttons, and a copyright and
-		 * tax ID line.
+		 * The patterns: contact details, contact buttons, a copyright and tax
+		 * ID line, and since 1.7.0 social links.
 		 *
 		 * @since 1.5.0
 		 */
@@ -1242,7 +1432,42 @@ if ( ! class_exists( 'ShelterKit_Profile' ) ) {
 						)
 					),
 				),
+				'shelterkit/social-links'    => array(
+					'title'       => __( 'Shelter social links', 'shelterkit' ),
+					'description' => __( 'Social icons for the profiles in Shelter Details. An icon shows once its profile is filled in.', 'shelterkit' ),
+					'categories'  => array( 'shelterkit-profile' ),
+					'blockTypes'  => $footer,
+					'content'     => serialize_block( self::social_links() ),
+				),
 			);
+		}
+
+		/**
+		 * A Social Icons block with an icon for every service, each bound to
+		 * Shelter Details.
+		 *
+		 * Every service, not only those filled in: one filled in later then
+		 * shows wherever the pattern was used, with no editing, and WordPress
+		 * prints nothing for the others. Each saves the link it had when
+		 * inserted, which shows if the source is missing.
+		 *
+		 * @since 1.7.0
+		 */
+		private static function social_links(): array {
+			$profiles = self::social_profiles();
+			$inner    = array();
+			foreach ( self::SOCIAL_SERVICES as $service ) {
+				$attrs   = isset( $profiles[ $service ] ) ? array( 'url' => $profiles[ $service ] ) : array();
+				$inner[] = self::block(
+					self::SOCIAL_LINK_BLOCK,
+					$attrs + array(
+						'service'  => $service,
+						'metadata' => self::bindings( array( 'url' => self::SOCIAL_KEY ) ),
+					),
+					''
+				);
+			}
+			return self::block( 'core/social-links', array(), '<ul class="wp-block-social-links">', $inner, '</ul>' );
 		}
 
 		/**
