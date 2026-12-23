@@ -58,7 +58,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-      - run: for f in src/*.php; do php -l "$f"; done
+      - run: for f in src/*.php includes/shelterkit/*.php *.php; do php -l "$f"; done
 
   sync:
     name: Sync script
@@ -69,6 +69,8 @@ jobs:
         with:
           php-version: "8.1"
       - run: bash tests/sync/test-sync.sh
+      - name: The plugin's copy is src/
+        run: SHELTERKIT_PROFILE_SOURCE="$PWD" bin/sync-shelter-profile.sh --check
 
   tests:
     name: PHP ${{ matrix.php }} Tests (WP ${{ matrix.wp }})
