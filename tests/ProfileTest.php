@@ -55,6 +55,30 @@ final class ProfileTest extends WP_UnitTestCase {
 		}
 	}
 
+	/**
+	 * Only save() writes the option, and it keeps strings, but other code can
+	 * write anything there. A field that isn't text reads as blank, without the
+	 * "Array to string conversion" warning every block would otherwise raise.
+	 */
+	public function test_a_stored_value_that_is_not_text_reads_as_blank(): void {
+		update_option(
+			ShelterKit_Profile::OPTION,
+			array(
+				'phone'          => array( '555-0142' ),
+				'email'          => (object) array( 'a' => 'b' ),
+				'street_address' => 417,
+				'tax_id'         => null,
+			)
+		);
+
+		$all = ShelterKit_Profile::all();
+
+		$this->assertSame( '', $all['phone'] );
+		$this->assertSame( '', $all['email'] );
+		$this->assertSame( '417', $all['street_address'], 'a number is still text' );
+		$this->assertSame( '', $all['tax_id'] );
+	}
+
 	public function test_every_field_has_a_label(): void {
 		$this->assertSame( array_keys( ShelterKit_Profile::fields() ), array_keys( ShelterKit_Profile::labels() ) );
 	}

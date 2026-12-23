@@ -2,6 +2,14 @@
 
 Versions are `ShelterKit_Profile::VERSION`. Releases before 1.4.0 were made by hand inside the plugins named below. 1.4.0 is the first release from this repository.
 
+## [Unreleased]
+
+Site Health, moved from ShelterKit Pets (#15).
+
+- **A Site Health test, "Shelter contact details",** added by the copy that loads, whichever plugins are active. It is "recommended" until an address, phone or email is filled in, with a link to Shelter Details, and its wording names no plugin. It keeps the ID Pets used, `shelterkit_profile_contact_details`, now `ShelterKit_Profile::SITE_HEALTH_TEST`, so a site still running Pets 3.2.0 to 3.4.0 shows one row, with Pets' wording.
+- **A "ShelterKit Shelter Details" section in Site Health's Info tab:** the version loaded and the plugin folder it came from, every copy registered, which fields are filled in (never what they hold), whether a Brand color is set, and the accent's colors.
+- **Fixed:** a stored field that isn't text, such as an array written by other code, read as "Array" with a PHP warning, wherever the profile was read. It now reads as blank.
+
 ## [1.6.0] - 2026-12-21
 
 The Brand color as one accent for every ShelterKit plugin (#12).
