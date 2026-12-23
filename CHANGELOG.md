@@ -2,7 +2,7 @@
 
 Versions are `ShelterKit_Profile::VERSION`. Releases before 1.4.0 were made by hand inside the plugins named below. 1.4.0 is the first release from this repository.
 
-## [Unreleased]
+## [1.7.0] - 2026-12-23
 
 What ShelterKit Pets did for the shelter's details, moved into the profile, so sites without Pets get it too: Site Health (#15), the address and phone on one line (#14), and the AnimalShelter structured data (#13). And the shelter's social profiles, for Social Icons (#10), and a version of the accent for text (#21).
 
