@@ -2,6 +2,10 @@
 
 Versions are `ShelterKit_Profile::VERSION`. Releases before 1.4.0 were made by hand inside the plugins named below. 1.4.0 is the first release from this repository.
 
+## [Unreleased]
+
+- **The repository is also a plugin, ShelterKit Shelter Details** (`shelterkit-shelter-details`), to submit to WordPress.org (#25). Its main file registers a copy of `src/` in `includes/shelterkit/`, made by `composer plugin:copy` with the plugin's own text domain, so on a site with ShelterKit Pets or Donations the highest version still loads. It has a WordPress.org readme, and uninstalling it deletes nothing, since the shelter's details are shared. `src/` is unchanged, and the plugins keep their copies.
+
 ## [1.7.0] - 2026-12-23
 
 What ShelterKit Pets did for the shelter's details, moved into the profile, so sites without Pets get it too: Site Health (#15), the address and phone on one line (#14), and the AnimalShelter structured data (#13). And the shelter's social profiles, for Social Icons (#10), and a version of the accent for text (#21).

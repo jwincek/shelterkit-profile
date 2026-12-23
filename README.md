@@ -2,7 +2,7 @@
 
 The shelter's own name, address, contact details, tax ID and brand color, stored once for every ShelterKit plugin, and the Shelter Details screen that edits them. Since 1.5.0 they also reach blocks: core blocks can show them, and three patterns are built from those blocks. Since 1.6.0 the Brand color, or else the theme's button color, is one accent for every ShelterKit block.
 
-This repository is the profile's source. It is not a plugin and is never installed on a site. Each ShelterKit plugin carries its own copy in `includes/shelterkit/`, made from a tagged release by `bin/sync-shelter-profile.sh`.
+This repository is the profile's source. Each ShelterKit plugin carries its own copy in `includes/shelterkit/`, made from a tagged release by `bin/sync-shelter-profile.sh`. The repository is also a plugin of its own, ShelterKit Shelter Details, which carries one more copy, for sites that want Shelter Details without another ShelterKit plugin: see [The plugin](#the-shelterkit-shelter-details-plugin).
 
 ## Why a copy in every plugin
 
@@ -18,6 +18,8 @@ Before this repository existed, the copies were maintained by hand, and they dri
 - The fix that made saving merge into the stored option, rather than replace it, reached Pets nearly four months after Donations.
 - A new field was first given a version number that a sibling plugin had already shipped.
 
+The ShelterKit Shelter Details plugin doesn't replace the copies. WordPress.org lets a directory plugin require only plugins hosted there, so no plugin can require it before it is approved, and afterwards the copies stay as the fallback for sites without it (#25).
+
 ## The files
 
 | File | What it is |
@@ -27,8 +29,20 @@ Before this repository existed, the copies were maintained by hand, and they dri
 | `src/class-shelterkit-profile-schema.php` | `ShelterKit_Profile_Schema`: the shelter in structured data, for search engines. Loaded by the copy of `class-shelterkit-profile.php` that wins, from beside itself. Since 1.7.0 |
 | `src/shelterkit-profile-bindings.js` | The editor's half of the bindings source. Plain JavaScript, no build step. |
 | `bin/sync-shelter-profile.sh` | The script each plugin carries, unchanged, to make and check its copy. |
+| `shelterkit-shelter-details.php` | The ShelterKit Shelter Details plugin's main file: it registers the plugin's copy. |
+| `includes/shelterkit/` | The plugin's copy of `src/`, made by `composer plugin:copy`. Never edited by hand. |
+| `readme.txt`, `uninstall.php` | The plugin's WordPress.org readme, and its uninstall file, which deletes nothing. |
 
 Everything in `src/` ships in every plugin.
+
+## The ShelterKit Shelter Details plugin
+
+The repository root is also a plugin, ShelterKit Shelter Details, with the slug and text domain `shelterkit-shelter-details`, to submit to WordPress.org (#25). It is one more copy, registered like any plugin's, so on a site with ShelterKit Pets or Donations the highest version loads, whichever plugin carries it.
+
+- **`includes/shelterkit/` is generated.** `composer plugin:copy` runs the sync script with `SHELTERKIT_PROFILE_SOURCE=.`: it copies `src/`, rewrites the text domain to the plugin's, and sets the version in the main file's `register()` call. After changing `src/`, run it and commit both. `composer plugin:check`, which CI runs, fails when the copy differs from `src/`. Pull request diffs collapse the copy, through `.gitattributes`.
+- **Uninstalling deletes nothing.** The shelter's details belong to every ShelterKit plugin, as rule 7 says.
+- **Its version is the profile's.** The header's `Version`, the `register()` call and the readme's `Stable tag` all equal `ShelterKit_Profile::VERSION`, and `PluginTest` fails if they don't.
+- **Nothing publishes it yet.** Until it is approved on WordPress.org, a release only tags this repository, as before.
 
 ## Using it in a plugin
 
@@ -228,7 +242,7 @@ The filters were read from each plugin's own source. Site Health's Info section 
 
 These keep copies of different versions safe on the same site.
 
-1. **Never edit a copy.** Change this repository, tag a release, and sync.
+1. **Never edit a copy,** this repository's `includes/shelterkit/` included. Change `src/`, tag a release, and sync.
 2. **Version numbers come only from here.** They form one sequence for the whole family, and the highest wins. Two copies that both claim the same version would collide in the registry.
 3. **Saving merges and never replaces.** A copy saves only the fields it declares. An older copy, left running when the plugin carrying a newer one is deactivated, must not erase the newer fields.
 4. **Fields are only ever added.** Never rename or remove one, because an older copy may still read or write it.
@@ -243,9 +257,10 @@ These keep copies of different versions safe on the same site.
 ## Releasing
 
 1. Change `src/`, and bump `ShelterKit_Profile::VERSION` and its `@version` tag together.
-2. Add a `CHANGELOG.md` entry, then open a PR and merge it once CI is green.
-3. Tag the merge commit `vX.Y.Z` and push the tag. CI checks that the tag matches `VERSION`.
-4. In each plugin, on a branch:
+2. Bump the plugin to match: the `Version` header in `shelterkit-shelter-details.php` and the `Stable tag` in `readme.txt`. Run `composer plugin:copy`, which updates the plugin's copy and its `register()` version.
+3. Add a `CHANGELOG.md` entry, then open a PR and merge it once CI is green.
+4. Tag the merge commit `vX.Y.Z` and push the tag. CI checks that the tag matches `VERSION`.
+5. In each plugin, on a branch:
    - run `bin/sync-shelter-profile.sh vX.Y.Z`, which also updates the script;
    - regenerate the POT;
    - add a line to the plugin's changelog.
@@ -259,6 +274,8 @@ composer test        # PHPUnit against WordPress
 composer test:sync   # the sync script, against a throwaway plugin
 composer test:js     # the editor script, against a stub of wp.blocks (Node only)
 composer lint        # PHPCS
+composer plugin:copy   # remake the plugin's copy after changing src/
+composer plugin:check  # the plugin's copy matches src/
 ```
 
 To try an unreleased change in a plugin, point the sync at a local checkout:

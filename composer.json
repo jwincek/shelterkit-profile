@@ -33,6 +33,8 @@
         "lint": "phpcs",
         "test": "phpunit",
         "test:sync": "bash tests/sync/test-sync.sh",
-        "test:js": "node tests/js/editor-script.js"
+        "test:js": "node tests/js/editor-script.js",
+        "plugin:copy": "SHELTERKIT_PROFILE_SOURCE=. bin/sync-shelter-profile.sh",
+        "plugin:check": "SHELTERKIT_PROFILE_SOURCE=. bin/sync-shelter-profile.sh --check"
     }
 }

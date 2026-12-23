@@ -4,7 +4,7 @@ How coding agents should work on ShelterKit Profile. Read the [README](README.md
 
 ## Everything in `src/` runs on every site
 
-This repository is not a plugin. Each ShelterKit plugin that carries the profile, today ShelterKit Pets and ShelterKit Donations, copies the files in a release's `src/` into its own `includes/shelterkit/` with `bin/sync-shelter-profile.sh`. A site with two of those plugins has two copies, possibly of different versions, and only the highest version loads.
+Each ShelterKit plugin that carries the profile, today ShelterKit Pets and ShelterKit Donations, copies the files in a release's `src/` into its own `includes/shelterkit/` with `bin/sync-shelter-profile.sh`. The repository root is also a plugin, ShelterKit Shelter Details, with one more copy in its own `includes/shelterkit/`. A site with two of those plugins has two copies, possibly of different versions, and only the highest version loads.
 
 So:
 
@@ -13,6 +13,7 @@ So:
 - **`SourceContractTest` records promises to copies already on sites.** When it fails, the change is usually what needs rethinking. Update the test only for a deliberate decision, such as a new file in `src/`, and say so in the pull request.
 - **The quoted string `'shelterkit'` is the text domain and nothing else.** The sync rewrites every occurrence to the plugin's slug, so an option, hook or menu slug can never be exactly that string.
 - **A new file in `src/` ships to every site,** and `SourceContractTest` lists the files, so adding one is a decision to explain in the pull request.
+- **`includes/shelterkit/` is generated from `src/`.** Never edit it. After changing `src/`, run `composer plugin:copy` and commit the result; CI fails while the two differ.
 
 ## Checking a change
 
@@ -21,6 +22,7 @@ composer lint        # PHPCS
 composer test        # PHPUnit against WordPress
 composer test:sync   # the sync script, against a throwaway plugin
 composer test:js     # the editor script, against a stub of wp.blocks
+composer plugin:check  # the plugin's copy matches src/
 ```
 
 The README's "Developing" section explains the test library and how to try an unreleased change in a real plugin with `SHELTERKIT_PROFILE_SOURCE`. A plugin's `--check` fails until the change is released and synced from its tag, which is the point.
@@ -29,14 +31,14 @@ A fix comes with the test that would have caught it, and that test fails once th
 
 ## Planned changes
 
-Several changes are already designed in open issues: Locations (#4 and #5), a plugins tab and setup checklist (#8 and #11), and a shared Accent panel in the editor (#12). Read the issue that covers a change before starting it, and keep its decisions or say in the issue why not.
+Several changes are already designed in open issues: Locations (#4 and #5), a plugins tab and setup checklist (#8 and #11), and a shared Accent panel in the editor (#12), and the plugin's release workflow and WordPress.org listing (#25). Read the issue that covers a change before starting it, and keep its decisions or say in the issue why not.
 
 ## Pull requests and releases
 
 A person reviews and merges pull requests, and decides when to release. Agents prepare both, and don't merge.
 
 - **Work on a branch** and open a pull request.
-- **A release pull request** bumps `ShelterKit_Profile::VERSION` and its `@version` tag together, and adds the `CHANGELOG.md` entry. Version numbers come only from here, and two copies claiming one version collide.
+- **A release pull request** bumps `ShelterKit_Profile::VERSION` and its `@version` tag together, bumps the plugin's `Version` header and readme `Stable tag` to match, runs `composer plugin:copy`, and adds the `CHANGELOG.md` entry. Version numbers come only from here, and two copies claiming one version collide.
 - **Never push a `v*` tag unless asked.** CI checks the tag against `VERSION`; plugins then sync from it.
 - **After a release, each plugin that carries the profile needs its own pull request:** run `bin/sync-shelter-profile.sh vX.Y.Z` there, regenerate the plugin's translation template if it commits one, and add a changelog line.
 - **Put every `@` word in backticks** in commit messages, pull request descriptions, issues, comments and release notes, docblock tags such as `@since` and `@param` included. GitHub links a bare one to the account of that name, and in a pull request, issue or comment notifies that person.
