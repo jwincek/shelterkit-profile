@@ -126,6 +126,50 @@ final class SourceContractTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Each bound block saves its key in post content, so a released key is
+	 * never renamed or removed (README, rule 8). Add a key here when it is
+	 * released; never take one out.
+	 */
+	public function test_released_binding_keys_are_never_removed(): void {
+		$released = array(
+			// 1.5.0.
+			'name',
+			'address',
+			'street_address',
+			'locality',
+			'region',
+			'postal_code',
+			'country',
+			'phone',
+			'email',
+			'url',
+			'tax_id',
+			'tax_id_line',
+			'copyright',
+			// 1.7.0.
+			'address_phone',
+		);
+
+		$this->assertSame( array(), array_values( array_diff( $released, array_keys( ShelterKit_Profile::binding_fields() ) ) ) );
+	}
+
+	/**
+	 * A plugin with an older bindings source of its own, such as ShelterKit
+	 * Pets' petsync/shelter, hands its bindings to binding_value(). A copy of
+	 * any later version may be the one answering, so the signature is fixed.
+	 */
+	public function test_binding_value_keeps_its_signature(): void {
+		$method = new ReflectionMethod( 'ShelterKit_Profile', 'binding_value' );
+		$params = array();
+		foreach ( $method->getParameters() as $param ) {
+			$params[] = ( $param->getType() ? $param->getType() . ' ' : '' ) . '$' . $param->getName() . ( $param->isOptional() ? ' = …' : '' );
+		}
+
+		$this->assertTrue( $method->isPublic() && $method->isStatic() );
+		$this->assertSame( '(array $source_args, $block_instance, string $attribute_name): ?string', '(' . implode( ', ', $params ) . '): ' . $method->getReturnType() );
+	}
+
+	/**
 	 * The editor script takes every string from PHP, so it has nothing to
 	 * translate and nothing for the sync to rewrite: every plugin's copy is
 	 * the source byte for byte.

@@ -228,6 +228,115 @@ final class BlocksTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '© ' . wp_date( 'Y' ) . ' Paws &amp; Claws Rescue', $this->paragraph( 'copyright' ) );
 	}
 
+	// ─── The address and phone on one line (#14) ────────────────────────────
+
+	public function test_the_address_and_phone_line_joins_both(): void {
+		ShelterKit_Profile::save( self::DETAILS );
+
+		$this->assertParagraph( '12 Main Street, Franklin, PA 16323 · +1 (814) 555-0100 ext. 2', $this->paragraph( 'address_phone' ) );
+	}
+
+	/**
+	 * @dataProvider provide_part_of_the_address_and_phone_line
+	 *
+	 * @param array<string, string> $details What the shelter filled in.
+	 */
+	public function test_the_address_and_phone_line_shows_whichever_is_filled_in( array $details, string $line ): void {
+		ShelterKit_Profile::save( $details );
+
+		$this->assertParagraph( $line, $this->paragraph( 'address_phone' ) );
+	}
+
+	/**
+	 * @return array<string, array{array<string, string>, string}>
+	 */
+	public static function provide_part_of_the_address_and_phone_line(): array {
+		return array(
+			'only the phone'          => array( array( 'phone' => '814-555-0100' ), '814-555-0100' ),
+			'only the street address' => array( array( 'street_address' => '12 Main Street' ), '12 Main Street' ),
+			'only the town, as the address key shows it' => array( array( 'locality' => 'Franklin' ), 'Franklin' ),
+			'a town and the phone'    => array(
+				array(
+					'locality' => 'Franklin',
+					'phone'    => '814-555-0100',
+				),
+				'Franklin · 814-555-0100',
+			),
+		);
+	}
+
+	/**
+	 * The name falls back to the site title, and the email isn't part of the
+	 * line, so neither alone gives it anything to show.
+	 */
+	public function test_the_address_and_phone_line_is_left_out_with_only_a_name_or_an_email(): void {
+		ShelterKit_Profile::save( array( 'name' => 'Paws & Claws Rescue' ) );
+		$this->assertSame( '', trim( $this->paragraph( 'address_phone' ) ) );
+
+		ShelterKit_Profile::save( array( 'email' => 'hello@example.org' ) );
+		$this->assertSame( '', ShelterKit_Profile::binding_text( 'address_phone' ) );
+		$this->assertSame( '', trim( $this->paragraph( 'address_phone' ) ) );
+	}
+
+	/**
+	 * save() strips tags, but other code can write the option, so the line is
+	 * escaped as any field is.
+	 */
+	public function test_the_address_and_phone_line_is_escaped_for_rich_text(): void {
+		update_option(
+			ShelterKit_Profile::OPTION,
+			array(
+				'street_address' => '12 Main & <b>Elm</b>',
+				'phone'          => '814-555-0100',
+			)
+		);
+
+		$html = $this->paragraph( 'address_phone' );
+		$this->assertStringContainsString( '12 Main &amp; &lt;b&gt;Elm&lt;/b&gt; · 814-555-0100', $html );
+		$this->assertStringNotContainsString( '<b>', $html );
+	}
+
+	public function test_the_address_and_phone_separator_is_translatable(): void {
+		ShelterKit_Profile::save( self::DETAILS );
+		$translate = static fn( $translation, $text ) => '%1$s · %2$s' === $text ? '%2$s — %1$s' : $translation;
+		add_filter( 'gettext', $translate, 10, 2 );
+		$text = ShelterKit_Profile::binding_text( 'address_phone' );
+		remove_filter( 'gettext', $translate, 10 );
+
+		$this->assertSame( '+1 (814) 555-0100 ext. 2 — 12 Main Street, Franklin, PA 16323', $text );
+	}
+
+	/**
+	 * Two things in one line have no one link, so a button keeps its own.
+	 */
+	public function test_the_address_and_phone_line_is_not_a_link(): void {
+		ShelterKit_Profile::save( self::DETAILS );
+
+		$this->assertNull( ShelterKit_Profile::binding_link( 'address_phone' ) );
+		$this->assertSame( 'https://saved.example/', $this->button_href( 'address_phone' ) );
+	}
+
+	public function test_the_address_and_phone_line_keeps_its_saved_text_for_another_location(): void {
+		ShelterKit_Profile::save( self::DETAILS );
+
+		$this->assertParagraph( 'Saved text', $this->paragraph( 'address_phone', 'Saved text', array( 'location' => 'loc_7f3a' ) ) );
+	}
+
+	public function test_the_editor_is_given_the_address_and_phone_line(): void {
+		ShelterKit_Profile::save( self::DETAILS );
+		$data = ShelterKit_Profile::editor_data();
+
+		$this->assertContains(
+			array(
+				'key'   => 'address_phone',
+				'label' => 'Address and phone, on one line',
+			),
+			$data['fields']
+		);
+		$this->assertSame( '12 Main Street, Franklin, PA 16323 · +1 (814) 555-0100 ext. 2', $data['text']->address_phone );
+		$this->assertObjectNotHasProperty( 'address_phone', $data['links'] );
+	}
+
 	public function test_without_the_source_the_saved_text_shows(): void {
 		ShelterKit_Profile::save( self::DETAILS );
 		unregister_block_bindings_source( self::SOURCE );
