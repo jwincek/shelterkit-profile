@@ -43,6 +43,10 @@ final class AccentTest extends WP_UnitTestCase {
 			remove_filter( $filter[0], $filter[1] );
 		}
 		delete_option( ShelterKit_Profile::OPTION );
+		// remove_theme_support() reads a global that only the admin sets up.
+		unset( $GLOBALS['_wp_theme_features']['custom-background'] );
+		remove_theme_mod( 'background_color' );
+		remove_theme_mod( 'background_image' );
 		switch_theme( WP_DEFAULT_THEME );
 		$GLOBALS['wp_theme_directories'] = $this->theme_directories;
 		search_theme_directories( true );
@@ -124,6 +128,7 @@ final class AccentTest extends WP_UnitTestCase {
 				'on_accent'    => '#ffffff',
 				'accent_hover' => '#353535',
 				'source'       => 'theme',
+				'accent_text'  => '#111111',
 			),
 			ShelterKit_Profile::accent_colors()
 		);
@@ -290,7 +295,355 @@ final class AccentTest extends WP_UnitTestCase {
 		}
 	}
 
+
+	// ─── The accent as text (#21) ───────────────────────────────────────────
+
+	/**
+	 * The test theme: a white page with #111111 text. The purple reads on it
+	 * as it is, so it keeps the most it may, 70%.
+	 */
+	public function test_an_accent_that_reads_keeps_seventy_percent_mixed_with_the_text(): void {
+		switch_theme( self::THEME );
+		$this->forget_theme_json();
+		ShelterKit_Profile::save( array( 'brand_color' => '#7b2cbf' ) );
+
+		$this->assertSame( '#5b248b', ShelterKit_Profile::accent_colors()['accent_text'], '70% of #7b2cbf, 30% of #111111' );
+		$this->assertSame( 'color-mix(in srgb, #7b2cbf 70%, currentcolor)', ShelterKit_Profile::accent_text( '#7b2cbf' ) );
+	}
+
+	/**
+	 * A pale accent keeps less, and exactly as much as reads: one percent
+	 * more would not.
+	 */
+	public function test_a_pale_accent_keeps_the_most_that_reads(): void {
+		switch_theme( self::THEME );
+		$this->forget_theme_json();
+
+		$css = ShelterKit_Profile::accent_text( '#f8bbd0' );
+		$this->assertMatchesRegularExpression( '/^color-mix\(in srgb, #f8bbd0 (\d+)%, currentcolor\)$/', $css );
+		preg_match( '/(\d+)%/', $css, $match );
+		$share = (int) $match[1];
+
+		$this->assertLessThan( 70, $share );
+		$this->assertTrue( $this->reads( '#f8bbd0', '#111111', $share, '#ffffff', '#111111' ) );
+		$this->assertFalse( $this->reads( '#f8bbd0', '#111111', $share + 1, '#ffffff', '#111111' ) );
+	}
+
+	public function test_on_a_dark_page_the_text_is_mixed_toward_the_light_text(): void {
+		$this->dark_page( '#111111', '#f9f9f9' );
+		ShelterKit_Profile::save( array( 'brand_color' => '#7b2cbf' ) );
+
+		$colors = ShelterKit_Profile::accent_colors();
+		$this->assertGreaterThan( $this->luminance( '#7b2cbf' ), $this->luminance( $colors['accent_text'] ), 'lighter than the accent' );
+		$this->assertGreaterThanOrEqual( 4.5, $this->contrast( $colors['accent_text'], '#111111' ) );
+	}
+
+	/**
+	 * Every color in a grid, on a light page and a dark one: the text always
+	 * reads, on the page, on a 4% panel of the text color and on a 10% tint
+	 * of the accent, both as color-mix() works it out and as printed.
+	 */
+	public function test_the_accent_text_reads_for_any_color_on_light_and_dark_pages(): void {
+		$brand  = '';
+		$filter = static function () use ( &$brand ): array {
+			return array( 'brand_color' => $brand );
+		};
+		$this->add_filter( 'pre_option_' . ShelterKit_Profile::OPTION, $filter );
+
+		foreach ( array( array( '#ffffff', '#111111' ), array( '#111111', '#f9f9f9' ) ) as $page ) {
+			$this->dark_page( $page[0], $page[1] );
+			$this->add_filter( 'pre_option_' . ShelterKit_Profile::OPTION, $filter );
+			foreach ( range( 0, 255, 51 ) as $red ) {
+				foreach ( range( 0, 255, 51 ) as $green ) {
+					foreach ( range( 0, 255, 51 ) as $blue ) {
+						$brand = sprintf( '#%02x%02x%02x', $red, $green, $blue );
+						$css   = ShelterKit_Profile::accent_text( $brand );
+						$this->assertMatchesRegularExpression( '/^color-mix\(in srgb, ' . $brand . ' (\d+)%, currentcolor\)$/', $css, $brand . ' on ' . $page[0] );
+						preg_match( '/(\d+)%, currentcolor/', $css, $match );
+						$this->assertLessThanOrEqual( 70, (int) $match[1] );
+						$this->assertTrue( $this->reads( $brand, $page[1], (int) $match[1], $page[0], $page[1] ), $brand . ' on ' . $page[0] );
+					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * When the page's own text falls short of 4.5:1, mixing with it can't
+	 * help, so the accent moves toward black or white and is printed as a
+	 * fixed color.
+	 */
+	public function test_when_the_page_text_falls_short_it_is_a_fixed_color_toward_black_or_white(): void {
+		$this->dark_page( '#8a8a8a', '#ffffff' );
+		ShelterKit_Profile::save( array( 'brand_color' => '#7b2cbf' ) );
+
+		$css = ShelterKit_Profile::accent_text( '#7b2cbf' );
+		$this->assertMatchesRegularExpression( '/^#[0-9a-f]{6}$/', $css );
+		$this->assertSame( $css, ShelterKit_Profile::accent_colors()['accent_text'] );
+		$this->assertLessThan( $this->luminance( '#7b2cbf' ), $this->luminance( $css ), 'toward black, the farther from the page' );
+		foreach ( array( '#8a8a8a', $this->mix_hex( '#8a8a8a', '#ffffff', 0.04 ), $this->mix_hex( '#8a8a8a', '#7b2cbf', 0.10 ) ) as $ground ) {
+			$this->assertGreaterThanOrEqual( 4.5, $this->contrast( $css, $ground ), $ground );
+		}
+	}
+
+	public function test_a_translucent_page_background_gives_no_accent_text(): void {
+		$this->dark_page( '#ffffff80', '#111111' );
+		ShelterKit_Profile::save( array( 'brand_color' => '#7b2cbf' ) );
+
+		$this->assertArrayNotHasKey( 'accent_text', ShelterKit_Profile::accent_colors() );
+		$this->assertSame( '', ShelterKit_Profile::accent_text( '#7b2cbf' ) );
+	}
+
+	/**
+	 * Half-black text on white is #7f7f7f, 4.0:1: mixing a pale accent with
+	 * it can never reach 4.5:1, so that one is a fixed color.
+	 */
+	public function test_translucent_page_text_is_flattened_onto_the_background(): void {
+		$this->dark_page( '#ffffff', '#00000080' );
+
+		$this->assertSame( 'color-mix(in srgb, #7b2cbf 70%, currentcolor)', ShelterKit_Profile::accent_text( '#7b2cbf' ) );
+		$this->assertMatchesRegularExpression( '/^#[0-9a-f]{6}$/', ShelterKit_Profile::accent_text( '#f8bbd0' ) );
+	}
+
+	// ─── Classic themes ─────────────────────────────────────────────────────
+
+	/**
+	 * A classic theme's text can't be read, so it is a fixed color, moved
+	 * toward black or white from the Customizer's background color.
+	 */
+	public function test_a_classic_theme_with_a_background_color_gets_a_fixed_color(): void {
+		add_theme_support( 'custom-background', array( 'default-color' => 'd1e4dd' ) );
+		ShelterKit_Profile::save( array( 'brand_color' => '#f1c40f' ) );
+
+		$text = ShelterKit_Profile::accent_text( '#f1c40f' );
+		$this->assertMatchesRegularExpression( '/^#[0-9a-f]{6}$/', $text );
+		$this->assertLessThan( $this->luminance( '#f1c40f' ), $this->luminance( $text ), 'toward black on the mint page' );
+		foreach ( array( '#d1e4dd', $this->mix_hex( '#d1e4dd', '#000000', 0.04 ), $this->mix_hex( '#d1e4dd', '#f1c40f', 0.10 ) ) as $ground ) {
+			$this->assertGreaterThanOrEqual( 4.5, $this->contrast( $text, $ground ), $ground );
+		}
+
+		$this->assertSame( $text, ShelterKit_Profile::accent_colors()['accent_text'] );
+		ShelterKit_Profile::enqueue_accent_style();
+		$this->assertStringContainsString( '--shelterkit-accent-text:' . $text . ';', implode( '', wp_styles()->get_data( ShelterKit_Profile::ACCENT_STYLE, 'after' ) ) );
+	}
+
+	public function test_an_accent_that_reads_on_a_classic_background_is_kept_whole(): void {
+		add_theme_support( 'custom-background', array( 'default-color' => 'ffffff' ) );
+		$this->assertSame( '#7b2cbf', ShelterKit_Profile::accent_text( '#7b2cbf' ) );
+	}
+
+	public function test_a_dark_classic_background_moves_the_text_toward_white(): void {
+		add_theme_support( 'custom-background', array( 'default-color' => 'ffffff' ) );
+		set_theme_mod( 'background_color', '1e1e1e' );
+
+		$text = ShelterKit_Profile::accent_text( '#7b2cbf' );
+		$this->assertGreaterThan( $this->luminance( '#7b2cbf' ), $this->luminance( $text ) );
+		$this->assertGreaterThanOrEqual( 4.5, $this->contrast( $text, '#1e1e1e' ) );
+	}
+
+	public function test_a_classic_theme_without_a_known_background_gets_no_accent_text(): void {
+		ShelterKit_Profile::save( array( 'brand_color' => '#7b2cbf' ) );
+		$this->assertSame( '', ShelterKit_Profile::accent_text( '#7b2cbf' ), 'no custom-background support' );
+		$this->assertArrayNotHasKey( 'accent_text', ShelterKit_Profile::accent_colors() );
+
+		add_theme_support( 'custom-background', array( 'default-color' => 'ffffff' ) );
+		set_theme_mod( 'background_image', 'https://example.org/paws.jpg' );
+		$this->assertSame( '', ShelterKit_Profile::accent_text( '#7b2cbf' ), 'a background image' );
+	}
+
+	// ─── The stylesheet, and a block's own accent ───────────────────────────
+
+	public function test_the_stylesheet_prints_the_accent_text_after_the_other_three(): void {
+		switch_theme( self::THEME );
+		$this->forget_theme_json();
+		ShelterKit_Profile::save( array( 'brand_color' => '#7b2cbf' ) );
+		ShelterKit_Profile::enqueue_accent_style();
+
+		$this->assertSame(
+			array( ':root{--shelterkit-accent:#7b2cbf;--shelterkit-on-accent:#ffffff;--shelterkit-accent-hover:#8f4cc9;--shelterkit-accent-text:color-mix(in srgb, var(--shelterkit-accent) 70%, currentcolor);}' ),
+			wp_styles()->get_data( ShelterKit_Profile::ACCENT_STYLE, 'after' )
+		);
+	}
+
+	public function test_a_palette_accent_stays_its_custom_property(): void {
+		switch_theme( self::THEME );
+		$this->add_theme_palette_color( 'primary', '#7b2cbf' );
+		$this->forget_theme_json();
+
+		$this->assertSame( 'color-mix(in srgb, var(--wp--preset--color--primary) 70%, currentcolor)', ShelterKit_Profile::accent_text( 'var(--wp--preset--color--primary)' ) );
+		$this->assertMatchesRegularExpression( '/^color-mix\(in srgb, var\(--wp--preset--color--base\) (\d+)%, currentcolor\)$/', ShelterKit_Profile::accent_text( 'var(--wp--preset--color--base)' ) );
+		preg_match( '/(\d+)%/', ShelterKit_Profile::accent_text( 'var(--wp--preset--color--base)' ), $match );
+		$this->assertLessThan( 70, (int) $match[1], 'white on a white page keeps less' );
+	}
+
+	public function test_a_palette_color_from_the_site_editor_wins_over_the_themes(): void {
+		switch_theme( self::THEME );
+		$this->add_theme_palette_color( 'primary', '#7b2cbf' );
+		$this->add_filter(
+			'wp_theme_json_data_user',
+			static function ( $data ) {
+				return $data->update_with(
+					array(
+						'version'  => 3,
+						'settings' => array( 'color' => array( 'palette' => array( array( 'slug' => 'primary', 'name' => 'Primary', 'color' => '#f8bbd0' ) ) ) ),
+					)
+				);
+			}
+		);
+		$this->forget_theme_json();
+
+		$text = ShelterKit_Profile::accent_text( 'var(--wp--preset--color--primary)' );
+		$this->assertSame( str_replace( '#f8bbd0', 'var(--wp--preset--color--primary)', ShelterKit_Profile::accent_text( '#f8bbd0' ) ), $text );
+		$this->assertStringNotContainsString( ' 70%', $text, "the Site Editor's pale pink, not the theme's purple" );
+	}
+
+	public function test_an_accent_that_is_the_page_text_is_plain_currentcolor(): void {
+		switch_theme( self::THEME );
+		$this->forget_theme_json();
+
+		// No Brand color: the accent is the theme's button background, #111111, which is also its text.
+		$this->assertSame( '#111111', ShelterKit_Profile::accent_colors()['accent_text'] );
+		ShelterKit_Profile::enqueue_accent_style();
+		$this->assertStringEndsWith( '--shelterkit-accent-text:currentcolor;}', wp_styles()->get_data( ShelterKit_Profile::ACCENT_STYLE, 'after' )[0] );
+
+		$this->assertSame( 'currentcolor', ShelterKit_Profile::accent_text( '#111111' ) );
+		$this->assertSame( 'currentcolor', ShelterKit_Profile::accent_text( '#111' ) );
+		$this->assertSame( 'currentcolor', ShelterKit_Profile::accent_text( 'var(--wp--preset--color--contrast)' ) );
+		$this->assertSame( 'color-mix(in srgb, #121212 70%, currentcolor)', ShelterKit_Profile::accent_text( '#121212' ), 'only the same color' );
+
+		$row = ShelterKit_Profile::add_site_health_info( array() )[ ShelterKit_Profile::SITE_HEALTH_SECTION ]['fields']['accent_text'];
+		$this->assertSame( '#111111 on the page: the text color around it', $row['value'] );
+		$this->assertSame( 'text color, #111111 on the page', $row['debug'] );
+	}
+
+	public function test_an_accent_that_is_the_page_text_still_needs_the_text_to_read(): void {
+		$this->dark_page( '#8a8a8a', '#ffffff' );
+		$text = ShelterKit_Profile::accent_text( '#ffffff' );
+
+		$this->assertMatchesRegularExpression( '/^#[0-9a-f]{6}$/', $text, 'white text on grey falls short, so a fixed color' );
+		$this->assertGreaterThanOrEqual( 4.5, $this->contrast( $text, '#8a8a8a' ) );
+	}
+
+	public function test_a_translucent_block_accent_is_flattened_onto_the_page(): void {
+		switch_theme( self::THEME );
+		$this->forget_theme_json();
+
+		$this->assertStringStartsWith( 'color-mix(in srgb, #bd95df ', ShelterKit_Profile::accent_text( '#7b2cbf80' ) );
+		$this->assertSame( '', ShelterKit_Profile::accent_text( '#7b2cbf00' ), 'fully transparent' );
+	}
+
+	public function test_an_accent_that_is_not_a_known_color_gives_nothing(): void {
+		switch_theme( self::THEME );
+		$this->forget_theme_json();
+
+		foreach ( array( 'var(--wp--preset--color--no-such-slug)', 'red', '#abcde', '#fff;}body{display:none', 'var(--wp--preset--color--base);color:red', 'var(--my-accent)', '', array( '#7b2cbf' ), null ) as $accent ) {
+			$this->assertSame( '', ShelterKit_Profile::accent_text( $accent ), wp_json_encode( $accent ) );
+		}
+	}
+
+	// ─── Site Health ────────────────────────────────────────────────────────
+
+	public function test_site_health_says_how_the_accent_text_is_made(): void {
+		switch_theme( self::THEME );
+		$this->forget_theme_json();
+		ShelterKit_Profile::save( array( 'brand_color' => '#7b2cbf' ) );
+		$row = ShelterKit_Profile::add_site_health_info( array() )[ ShelterKit_Profile::SITE_HEALTH_SECTION ]['fields']['accent_text'];
+		$this->assertSame( '#5b248b on the page: 70% of the accent, mixed with the text color around it', $row['value'] );
+		$this->assertSame( 'mix 70%, #5b248b on the page', $row['debug'] );
+
+		$this->dark_page( '#8a8a8a', '#ffffff' );
+		ShelterKit_Profile::save( array( 'brand_color' => '#7b2cbf' ) );
+		$row  = ShelterKit_Profile::add_site_health_info( array() )[ ShelterKit_Profile::SITE_HEALTH_SECTION ]['fields']['accent_text'];
+		$text = ShelterKit_Profile::accent_colors()['accent_text'];
+		$this->assertSame( $text . ', a fixed color', $row['value'] );
+		$this->assertSame( 'fixed ' . $text, $row['debug'] );
+	}
+
+	public function test_site_health_says_when_the_accent_text_is_not_known(): void {
+		ShelterKit_Profile::save( array( 'brand_color' => '#7b2cbf' ) );
+		$row = ShelterKit_Profile::add_site_health_info( array() )[ ShelterKit_Profile::SITE_HEALTH_SECTION ]['fields']['accent_text'];
+
+		$this->assertSame( 'none', $row['debug'] );
+	}
+
+	public function test_without_an_accent_there_is_no_accent_text_row(): void {
+		$this->assertArrayNotHasKey( 'accent_text', ShelterKit_Profile::add_site_health_info( array() )[ ShelterKit_Profile::SITE_HEALTH_SECTION ]['fields'] );
+	}
+
 	// ─── Helpers ────────────────────────────────────────────────────────────
+
+	/**
+	 * Switch to the test theme with this page background and text.
+	 */
+	private function dark_page( string $background, string $text ): void {
+		switch_theme( self::THEME );
+		foreach ( $this->filters as $filter ) {
+			remove_filter( $filter[0], $filter[1] );
+		}
+		$this->filters = array();
+		$this->filter_theme_json( 'wp_theme_json_data_theme', array( 'color' => array( 'background' => $background, 'text' => $text ) ) );
+	}
+
+	/**
+	 * Whether the accent, at this share mixed with the text, reads on the
+	 * page, on a 4% panel of the text and on a 10% tint of the accent:
+	 * exactly, and rounded to hex. Worked out here, not by the class.
+	 */
+	private function reads( string $accent, string $text, int $percent, string $page, string $page_text ): bool {
+		$grounds = array( $page, $this->mix_hex( $page, $page_text, 0.04 ), $this->mix_hex( $page, $accent, 0.10 ) );
+		$a       = $this->channels( $accent );
+		$t       = $this->channels( $text );
+		$exact   = array();
+		for ( $i = 0; $i < 3; $i++ ) {
+			$exact[] = $t[ $i ] * ( 1 - $percent / 100 ) + $a[ $i ] * $percent / 100;
+		}
+		foreach ( $grounds as $ground ) {
+			if ( $this->contrast_channels( $exact, $this->channels( $ground ) ) < 4.5 || $this->contrast( $this->mix_hex( $text, $accent, $percent / 100 ), $ground ) < 4.5 ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private function mix_hex( string $base, string $other, float $share ): string {
+		$a = $this->channels( $base );
+		$b = $this->channels( $other );
+		return sprintf( '#%02x%02x%02x', (int) round( $a[0] * ( 1 - $share ) + $b[0] * $share ), (int) round( $a[1] * ( 1 - $share ) + $b[1] * $share ), (int) round( $a[2] * ( 1 - $share ) + $b[2] * $share ) );
+	}
+
+	/**
+	 * @return array<int, int>
+	 */
+	private function channels( string $hex ): array {
+		$hex = ltrim( $this->long_hex( $hex ), '#' );
+		return array( hexdec( substr( $hex, 0, 2 ) ), hexdec( substr( $hex, 2, 2 ) ), hexdec( substr( $hex, 4, 2 ) ) );
+	}
+
+	private function luminance( string $hex ): float {
+		return $this->luminance_channels( $this->channels( $hex ) );
+	}
+
+	/**
+	 * @param array<int, float|int> $channels Red, green and blue, 0–255.
+	 */
+	private function luminance_channels( array $channels ): float {
+		$total = 0.0;
+		foreach ( array( 0.2126, 0.7152, 0.0722 ) as $i => $weight ) {
+			$c      = $channels[ $i ] / 255;
+			$total += $weight * ( $c <= 0.03928 ? $c / 12.92 : ( ( $c + 0.055 ) / 1.055 ) ** 2.4 );
+		}
+		return $total;
+	}
+
+	/**
+	 * @param array<int, float|int> $first  A color's channels.
+	 * @param array<int, float|int> $second Another's.
+	 */
+	private function contrast_channels( array $first, array $second ): float {
+		$a = $this->luminance_channels( $first );
+		$b = $this->luminance_channels( $second );
+		return ( max( $a, $b ) + 0.05 ) / ( min( $a, $b ) + 0.05 );
+	}
 
 	/**
 	 * Switch to the test theme with these button colors.
@@ -335,6 +688,27 @@ final class AccentTest extends WP_UnitTestCase {
 	private function add_filter( string $hook, callable $callback ): void {
 		add_filter( $hook, $callback );
 		$this->filters[] = array( $hook, $callback );
+	}
+
+	private function add_theme_palette_color( string $slug, string $color ): void {
+		$this->add_filter(
+			'wp_theme_json_data_theme',
+			static function ( $data ) use ( $slug, $color ) {
+				// The theme's data keeps its palette under its origin.
+				$palette   = $data->get_data()['settings']['color']['palette']['theme'] ?? array();
+				$palette[] = array(
+					'slug'  => $slug,
+					'name'  => ucfirst( $slug ),
+					'color' => $color,
+				);
+				return $data->update_with(
+					array(
+						'version'  => 3,
+						'settings' => array( 'color' => array( 'palette' => $palette ) ),
+					)
+				);
+			}
+		);
 	}
 
 	private function forget_theme_json(): void {

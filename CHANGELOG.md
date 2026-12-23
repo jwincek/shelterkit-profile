@@ -4,7 +4,7 @@ Versions are `ShelterKit_Profile::VERSION`. Releases before 1.4.0 were made by h
 
 ## [Unreleased]
 
-What ShelterKit Pets did for the shelter's details, moved into the profile, so sites without Pets get it too: Site Health (#15), the address and phone on one line (#14), and the AnimalShelter structured data (#13). And the shelter's social profiles, for Social Icons (#10).
+What ShelterKit Pets did for the shelter's details, moved into the profile, so sites without Pets get it too: Site Health (#15), the address and phone on one line (#14), and the AnimalShelter structured data (#13). And the shelter's social profiles, for Social Icons (#10), and a version of the accent for text (#21).
 
 - **A Site Health test, "Shelter contact details",** added by the copy that loads, whichever plugins are active. It is "recommended" until an address, phone or email is filled in, with a link to Shelter Details, and its wording names no plugin. It keeps the ID Pets used, `shelterkit_profile_contact_details`, now `ShelterKit_Profile::SITE_HEALTH_TEST`, so a site still running Pets 3.2.0 to 3.4.0 shows one row, with Pets' wording.
 - **A "ShelterKit Shelter Details" section in Site Health's Info tab:** the version loaded and the plugin folder it came from, every copy registered, which fields are filled in (never what they hold), whether a Brand color is set, and the accent's colors.
@@ -18,6 +18,10 @@ What ShelterKit Pets did for the shelter's details, moved into the profile, so s
 - **The AnimalShelter structured data lists the social profiles** as `sameAs`.
 - **Site Health's Info section** names the services with a profile, never the addresses.
 - **`binding_value()` is for plugins to call too,** from an older bindings source of their own, so its signature is now fixed.
+- **The accent as text, `--shelterkit-accent-text`,** printed with the other accent properties. It reaches 4.5:1 on the page, on a 4% panel of the text color and on the 10% accent tint. With a `theme.json`, it is `color-mix(in srgb, var(--shelterkit-accent) N%, currentcolor)`, keeping the most of the accent that reads, up to 70%, so it also adapts inside sections with colors of their own. When the accent is the page's text color, as with the button colors of Twenty Twenty-Four and Twenty Twenty-Five, it is plain `currentcolor`. When the page's own text can't carry it, and on classic themes, it is a fixed color, moved toward black or white only as far as it has to; a classic theme's is worked out from its Customizer background color. It is left out when the page's colors aren't known, and plugins keep their own fallback.
+  - **`accent_colors()`** returns `accent_text`, the color it gives on the page.
+  - **A new public method, `accent_text( $accent )`,** works out the same kind of value for a block's own accent, from a hex color or a palette color's custom property.
+  - **Site Health's Info section** shows it as "Accent as text": the share and the color it gives on the page, the text color, or the fixed color.
 - **Fixed:** a stored field that isn't text, such as an array written by other code, read as "Array" with a PHP warning, wherever the profile was read. It now reads as blank.
 
 ## [1.6.0] - 2026-12-21
